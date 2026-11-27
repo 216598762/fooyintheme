@@ -135,4 +135,4 @@ state blob is identical.
 
 - Base16 "Classic Dark" scheme — Jason Heeris.
 - fooyin — Luke Taylor, GPL-3.0.
-- The patch modifies GPL-3.0 code, so this repository is GPL-3.0 as well.
+- The patch modifies GPL-3.0 code, so this repository is GPL-3.0 as well — see [LICENSE](LICENSE).
