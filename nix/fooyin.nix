@@ -2,7 +2,7 @@
 , theme
 , layout
 , runCommand
-, substituteAll
+, replaceVars
 }:
 
 # The theme is baked in as the default Theme/CustomTheme setting, so a fresh
@@ -12,7 +12,7 @@ let
     patches = (previous.patches or [ ]) ++ [ ./patches/default-theme.patch ];
   });
 
-  launcher = substituteAll {
+  launcher = replaceVars ./launch.sh {
     src = ./launch.sh;
     fooyinBin = "${patched}/bin/fooyin";
     qss = "${theme}/share/fooyin/themes/classic-dark.qss";
