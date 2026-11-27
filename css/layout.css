@@ -1,0 +1,75 @@
+/* ------------------------------------------------------------------
+   LAYOUT — follows the mockup board "Full layout — modernised"
+
+   status bar 44
+   ┌──────────┬───────────────────────────┬──────────┐
+   │ library  │ search row                │          │
+   │  296     │ playlist                  │ rail 320 │
+   │          │                           │          │
+   └──────────┴───────────────────────────┴──────────┘
+   player bar 84
+   ------------------------------------------------------------------ */
+
+.app {
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: 44px minmax(0, 1fr) 84px;
+  overflow: hidden;
+}
+
+.body {
+  display: grid;
+  grid-template-columns: 296px minmax(0, 1fr) 320px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.library {
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  padding: 12px;
+  gap: 10px;
+}
+
+.center {
+  background: var(--bg);
+  border-right: 1px solid var(--border);
+}
+
+.playlist {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.rail {
+  background: var(--surface);
+}
+
+.lyrics,
+.artwork {
+  border-top: 1px solid var(--border);
+}
+
+.playerbar {
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) minmax(320px, 1fr) minmax(180px, 220px);
+  align-items: center;
+  gap: 24px;
+  padding: 0 20px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 1120px) {
+  .body { grid-template-columns: 240px minmax(0, 1fr) 280px; }
+  .playerbar { gap: 14px; padding: 0 14px; }
+}

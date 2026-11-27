@@ -1,0 +1,55 @@
+{
+    "format": "fooyin-theme",
+    "version": 1,
+    "name": "Classic Dark (Base16)",
+    "colours": {
+        "active.Window": "#FF202020",
+        "active.WindowText": "#FFD0D0D0",
+        "disabled.WindowText": "#FF505050",
+        "active.Base": "#FF151515",
+        "active.AlternateBase": "#FF1B1B1B",
+        "active.Text": "#FFD0D0D0",
+        "disabled.Text": "#FF505050",
+        "active.Button": "#FF303030",
+        "active.ButtonText": "#FFD0D0D0",
+        "disabled.ButtonText": "#FF505050",
+        "active.BrightText": "#FFAC4142",
+        "active.Highlight": "#FF6A9FB5",
+        "disabled.Highlight": "#FF303030",
+        "active.HighlightedText": "#FF101010",
+        "disabled.HighlightedText": "#FF505050",
+        "active.Link": "#FF75B5AA",
+        "active.LinkVisited": "#FFAA759F",
+        "active.ToolTipBase": "#FF303030",
+        "active.ToolTipText": "#FFE0E0E0",
+        "active.PlaceholderText": "#FF7D7D7D",
+        "active.Light": "#FF505050",
+        "active.Midlight": "#FF2A2A2A",
+        "active.Mid": "#FF242424",
+        "active.Dark": "#FF101010",
+        "active.Shadow": "#FF0A0A0A"
+    },
+    "fonts": {
+        "default": {
+            "families": [
+                "Inter",
+                "Noto Sans",
+                "DejaVu Sans"
+            ],
+            "pointSize": 10,
+            "weight": 400,
+            "style": "normal",
+            "underline": false,
+            "strikeOut": false,
+            "fixedPitch": false,
+            "kerning": true,
+            "stretch": 100,
+            "capitalisation": "mixedCase",
+            "wordSpacing": 0,
+            "letterSpacing": {
+                "type": "percentage",
+                "value": 100
+            }
+        }
+    }
+}

@@ -1,0 +1,10 @@
+# Nix build output
+result
+result-*
+.direnv/
+
+# Packaged archives
+*.zip
+
+# Freebuff workspace metadata
+.freebuff/
