@@ -90,6 +90,17 @@ public:
     [[nodiscard]] QSize minimumSizeHint() const override { return QSize{CoverArtMinSize, CoverArtMinSize}; }
 
 protected:
+    void resizeEvent(QResizeEvent* event) override
+    {
+        QWidget::resizeEvent(event);
+
+        // Pin the height to the width so the square is exact even if a layout
+        // hands back a taller slot than heightForWidth() asked for.
+        if(height() != width()) {
+            setFixedHeight(width());
+        }
+    }
+
     void paintEvent(QPaintEvent* /*event*/) override
     {
         QPainter painter{this};

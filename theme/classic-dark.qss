@@ -376,8 +376,8 @@ QProgressBar::chunk {
     min-width: 260px;
 }
 
-/* The rail cover is painted rounded, at whatever width the panel gives it, so
-   the label itself stays transparent and the card's own margin is the gap. */
+/* The rail cover widget paints its own rounded square at whatever width the
+   panel gives it, so it stays transparent here and the card margin is the gap. */
 #cdArtworkLarge {
     background: transparent;
     border: none;

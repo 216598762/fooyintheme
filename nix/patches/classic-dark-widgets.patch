@@ -12,10 +12,10 @@ index 938ee7a..41fad5c 100644
      widgets/editabletabbar.cpp
 diff --git a/src/gui/classicdark/classicdarkwidgets.cpp b/src/gui/classicdark/classicdarkwidgets.cpp
 new file mode 100644
-index 0000000..ef9702f
+index 0000000..7b345d3
 --- /dev/null
 +++ b/src/gui/classicdark/classicdarkwidgets.cpp
-@@ -0,0 +1,411 @@
+@@ -0,0 +1,422 @@
 +/*
 + * Classic Dark widgets for fooyin.
 + *
@@ -108,6 +108,17 @@ index 0000000..ef9702f
 +    [[nodiscard]] QSize minimumSizeHint() const override { return QSize{CoverArtMinSize, CoverArtMinSize}; }
 +
 +protected:
++    void resizeEvent(QResizeEvent* event) override
++    {
++        QWidget::resizeEvent(event);
++
++        // Pin the height to the width so the square is exact even if a layout
++        // hands back a taller slot than heightForWidth() asked for.
++        if(height() != width()) {
++            setFixedHeight(width());
++        }
++    }
++
 +    void paintEvent(QPaintEvent* /*event*/) override
 +    {
 +        QPainter painter{this};
