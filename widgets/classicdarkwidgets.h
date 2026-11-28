@@ -3,10 +3,10 @@
  *
  * Part of fooyin-theme (https://github.com/216598762/fooyintheme), GPL-3.0.
  *
- * These are the two panels the mockup has and fooyin does not: a now-playing
- * block for the transport strip and a card-style rail panel for the selected
- * track. Both are ordinary FyWidgets, so they are created by the layout system,
- * appear in the layout editing menus, and are saved into a .fyl by type name.
+ * These are the panels the mockup has and fooyin does not: a library sidebar
+ * and a card-style now-playing rail. They are ordinary FyWidgets, so they are
+ * created by the layout system, appear in the layout editing menus, and are
+ * saved into a .fyl by type name.
  */
 
 #pragma once
@@ -26,20 +26,19 @@ class EditableLayout;
 class MusicLibrary;
 class PlayerController;
 class Track;
-class TrackSelectionController;
 
 /*!
- * The mockup's transport-bar block: a rounded cover thumbnail beside the title
- * and artist of the track being played.
+ * The mockup's rail card: large rounded cover, title, artist and album, then
+ * Format and Plays rows. Follows playback.
  *
- * Layout name: ClassicNowPlaying
+ * Layout name: ClassicNowPlayingCard
  */
-class ClassicNowPlaying : public FyWidget
+class ClassicNowPlayingCard : public FyWidget
 {
     Q_OBJECT
 
 public:
-    ClassicNowPlaying(PlayerController* player, CoverProvider* cover, QWidget* parent = nullptr);
+    ClassicNowPlayingCard(PlayerController* player, CoverProvider* cover, QWidget* parent = nullptr);
 
     [[nodiscard]] QString name() const override;
     [[nodiscard]] QString layoutName() const override;
@@ -49,33 +48,6 @@ private:
     void updateCover(const Track& track);
 
     PlayerController* m_player;
-    CoverProvider* m_cover;
-    QLabel* m_artwork;
-    QLabel* m_title;
-    QLabel* m_subtitle;
-};
-
-/*!
- * The mockup's rail card: large rounded cover, title, artist and album, then
- * Format and Plays rows. Follows the playlist selection rather than playback.
- *
- * Layout name: ClassicSelectionCard
- */
-class ClassicSelectionCard : public FyWidget
-{
-    Q_OBJECT
-
-public:
-    ClassicSelectionCard(TrackSelectionController* selection, CoverProvider* cover, QWidget* parent = nullptr);
-
-    [[nodiscard]] QString name() const override;
-    [[nodiscard]] QString layoutName() const override;
-
-private:
-    void updateTrack();
-    void updateCover(const Track& track);
-
-    TrackSelectionController* m_selection;
     CoverProvider* m_cover;
     QLabel* m_artwork;
     QLabel* m_title;

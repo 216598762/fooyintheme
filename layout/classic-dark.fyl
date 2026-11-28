@@ -23,7 +23,7 @@
                     },
                     {
                         "SplitterHorizontal": {
-                            "State": "AAAA/wAAAAEAAAACAAACKAAACbAA/////wEAAAABAA==",
+                            "State": "AAAA/wAAAAEAAAADAAACKAAABzoAAAJ2AP////8BAAAAAQA=",
                             "Widgets": [
                                 {
                                     "ClassicLibrarySidebar": {}
@@ -33,77 +33,25 @@
                                         "State": "AAAA/wAAAAEAAAACAAADjgAAAnMA/////wEAAAACAA==",
                                         "Widgets": [
                                             {
-                                                "SplitterHorizontal": {
-                                                    "Locked": [
-                                                        false,
-                                                        true
-                                                    ],
-                                                    "State": "AAAA/wAAAAEAAAACAAAHNAAAAnUA/////wEAAAABAA==",
+                                                "SplitterVertical": {
+                                                    "State": "AAAA/wAAAAEAAAACAAAAIAAAA5MA/////wEAAAACAA==",
                                                     "Widgets": [
                                                         {
-                                                            "SplitterVertical": {
-                                                                "State": "AAAA/wAAAAEAAAACAAAAIAAAA5MA/////wEAAAACAA==",
-                                                                "Widgets": [
-                                                                    {
-                                                                        "SearchBar": {
-                                                                            "AutoSearch": true,
-                                                                            "SearchMode": 0,
-                                                                            "ShowAll": false,
-                                                                            "Widgets": "f221117b6bc04693b7e73d708b3f95a2"
-                                                                        }
-                                                                    },
-                                                                    {
-                                                                        "Playlist": {
-                                                                            "AlternatingRows": true,
-                                                                            "ArtworkCornerRadius": 0,
-                                                                            "ArtworkReflection": false,
-                                                                            "ArtworkReflectionGap": 3,
-                                                                            "ArtworkReflectionHeight": 33,
-                                                                            "ArtworkReflectionOpacity": 35,
-                                                                            "BackgroundBlur": 0,
-                                                                            "BackgroundCoverType": 0,
-                                                                            "BackgroundCustomImage": "",
-                                                                            "BackgroundFadeDuration": 0,
-                                                                            "BackgroundImageMode": 0,
-                                                                            "BackgroundMaxSize": 0,
-                                                                            "BackgroundOpacity": 40,
-                                                                            "BackgroundPosition": 4,
-                                                                            "BackgroundScaling": 0,
-                                                                            "BackgroundTrackPreference": 0,
-                                                                            "Columns": "0:2|1|2|5|7:2",
-                                                                            "CustomColumns": false,
-                                                                            "DoubleClickAction": 5,
-                                                                            "HeaderState": "AAAAZXjaY2BgYGVgYBDBgkHiIMAIxExAzAzELCBx+3U7Al+3yu2wvwGmguy3VD10XydSDefvnAkCs0AaGf4DAQCORBkY",
-                                                                            "ID": "f221117b6bc04693b7e73d708b3f95a2",
-                                                                            "ImagePadding": 5,
-                                                                            "ImagePaddingTop": 0,
-                                                                            "MiddleClickAction": 0,
-                                                                            "Preset": 0,
-                                                                            "ShowHeader": true,
-                                                                            "ShowScrollbar": true,
-                                                                            "SingleMode": false,
-                                                                            "StartPlaybackOnSend": false,
-                                                                            "StickyArtwork": false,
-                                                                            "StickyHeaders": false,
-                                                                            "StickySubheaders": false
-                                                                        }
-                                                                    }
-                                                                ]
+                                                            "SearchBar": {
+                                                                "AutoSearch": true,
+                                                                "SearchMode": 0,
+                                                                "ShowAll": false,
+                                                                "Widgets": "f221117b6bc04693b7e73d708b3f95a2"
                                                             }
                                                         },
                                                         {
-                                                            "ClassicSelectionCard": {}
-                                                        }
-                                                    ]
-                                                }
-                                            },
-                                            {
-                                                "SplitterHorizontal": {
-                                                    "State": "AAAA/wAAAAEAAAACAAAHMgAAAncA/////wEAAAABAA==",
-                                                    "Widgets": [
-                                                        {
-                                                            "Lyrics": {
-                                                                "Alignment": 132,
+                                                            "Playlist": {
+                                                                "AlternatingRows": true,
+                                                                "ArtworkCornerRadius": 0,
+                                                                "ArtworkReflection": false,
+                                                                "ArtworkReflectionGap": 3,
+                                                                "ArtworkReflectionHeight": 33,
+                                                                "ArtworkReflectionOpacity": 35,
                                                                 "BackgroundBlur": 0,
                                                                 "BackgroundCoverType": 0,
                                                                 "BackgroundCustomImage": "",
@@ -114,45 +62,67 @@
                                                                 "BackgroundPosition": 4,
                                                                 "BackgroundScaling": 0,
                                                                 "BackgroundTrackPreference": 0,
-                                                                "BaseFont": "",
-                                                                "BottomMargin": 20,
-                                                                "CentreFirstSyncedLine": false,
-                                                                "CentreLastSyncedLine": true,
-                                                                "EdgeFadeMode": 0,
-                                                                "EdgeFadeSize": 10,
-                                                                "LeftMargin": 20,
-                                                                "LineFont": "",
-                                                                "LineSpacing": 5,
-                                                                "NoLyricsScript": "[Artist: %artist%$crlf(2)][Album: %album%$crlf(2)]Title: %title%",
-                                                                "ProgressFill": 0,
-                                                                "RightMargin": 20,
-                                                                "ScrollDuration": 500,
-                                                                "ScrollMode": 1,
-                                                                "SeekOnClick": true,
+                                                                "Columns": "0:2|1|2|5|7:2",
+                                                                "CustomColumns": false,
+                                                                "DoubleClickAction": 5,
+                                                                "HeaderState": "AAAAZXjaY2BgYGVgYBDBgkHiIMAIxExAzAzELCBx+3U7Al+3yu2wvwGmguy3VD10XydSDefvnAkCs0AaGf4DAQCORBkY",
+                                                                "ID": "f221117b6bc04693b7e73d708b3f95a2",
+                                                                "ImagePadding": 5,
+                                                                "ImagePaddingTop": 0,
+                                                                "MiddleClickAction": 0,
+                                                                "Preset": 0,
+                                                                "ShowHeader": true,
                                                                 "ShowScrollbar": true,
-                                                                "TopMargin": 20,
-                                                                "UseCustomColours": false,
-                                                                "WordFont": "",
-                                                                "WordLineFont": ""
-                                                            }
-                                                        },
-                                                        {
-                                                            "ArtworkPanel": {
-                                                                "ArtworkScaling": 0,
-                                                                "CoverAlignment": 132,
-                                                                "CoverType": 0,
-                                                                "DoubleClickAction": 1,
-                                                                "FadeCoverChanges": false,
-                                                                "FadeDurationMs": 1000,
-                                                                "MiddleClickAction": 3,
-                                                                "TrackPreference": 0
+                                                                "SingleMode": false,
+                                                                "StartPlaybackOnSend": false,
+                                                                "StickyArtwork": false,
+                                                                "StickyHeaders": false,
+                                                                "StickySubheaders": false
                                                             }
                                                         }
                                                     ]
                                                 }
+                                            },
+                                            {
+                                                "Lyrics": {
+                                                    "Alignment": 132,
+                                                    "BackgroundBlur": 0,
+                                                    "BackgroundCoverType": 0,
+                                                    "BackgroundCustomImage": "",
+                                                    "BackgroundFadeDuration": 0,
+                                                    "BackgroundImageMode": 0,
+                                                    "BackgroundMaxSize": 0,
+                                                    "BackgroundOpacity": 40,
+                                                    "BackgroundPosition": 4,
+                                                    "BackgroundScaling": 0,
+                                                    "BackgroundTrackPreference": 0,
+                                                    "BaseFont": "",
+                                                    "BottomMargin": 20,
+                                                    "CentreFirstSyncedLine": false,
+                                                    "CentreLastSyncedLine": true,
+                                                    "EdgeFadeMode": 0,
+                                                    "EdgeFadeSize": 10,
+                                                    "LeftMargin": 20,
+                                                    "LineFont": "",
+                                                    "LineSpacing": 5,
+                                                    "NoLyricsScript": "[Artist: %artist%$crlf(2)][Album: %album%$crlf(2)]Title: %title%",
+                                                    "ProgressFill": 0,
+                                                    "RightMargin": 20,
+                                                    "ScrollDuration": 500,
+                                                    "ScrollMode": 1,
+                                                    "SeekOnClick": true,
+                                                    "ShowScrollbar": true,
+                                                    "TopMargin": 20,
+                                                    "UseCustomColours": false,
+                                                    "WordFont": "",
+                                                    "WordLineFont": ""
+                                                }
                                             }
                                         ]
                                     }
+                                },
+                                {
+                                    "ClassicNowPlayingCard": {}
                                 }
                             ]
                         }
@@ -166,9 +136,6 @@
                                 false
                             ],
                             "Widgets": [
-                                {
-                                    "ClassicNowPlaying": {}
-                                },
                                 {
                                     "PlayerControls": {
                                         "ShowNext": true,

@@ -372,9 +372,8 @@ QProgressBar::chunk {
    theme adds to fooyin (see widgets/). They are styled by object name
    so their look lives here with the rest of the theme.            */
 
-#classicNowPlaying {
-    min-width: 210px;
-    max-width: 300px;
+#classicNowPlayingCard {
+    min-width: 260px;
 }
 
 #cdArtwork,
@@ -388,14 +387,12 @@ QProgressBar::chunk {
     border-radius: 10px;
 }
 
-#cdTitle,
 #cdCardTitle {
     color: #F5F5F5;
     font-size: 13px;
     font-weight: 600;
 }
 
-#cdSubtitle,
 #cdCardSubtitle {
     color: #B0B0B0;
     font-size: 11px;

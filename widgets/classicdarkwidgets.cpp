@@ -11,7 +11,6 @@
 #include <core/track.h>
 #include <gui/coverprovider.h>
 #include <gui/layout/editablelayout.h>
-#include <gui/trackselectioncontroller.h>
 
 #include <QFrame>
 #include <QGridLayout>
@@ -97,96 +96,11 @@ QPixmap classicRoundedCover(const QPixmap& source, int size, int radius, qreal d
     return result;
 }
 
-/* ---------------------------------------------------------- now playing */
+/* ------------------------------------------------------ now playing card */
 
-ClassicNowPlaying::ClassicNowPlaying(PlayerController* player, CoverProvider* cover, QWidget* parent)
+ClassicNowPlayingCard::ClassicNowPlayingCard(PlayerController* player, CoverProvider* cover, QWidget* parent)
     : FyWidget{parent}
     , m_player{player}
-    , m_cover{cover}
-    , m_artwork{makeLabel(this, u"cdArtwork"_s)}
-    , m_title{makeLabel(this, u"cdTitle"_s)}
-    , m_subtitle{makeLabel(this, u"cdSubtitle"_s)}
-{
-    setObjectName(u"classicNowPlaying"_s);
-
-    m_artwork->setFixedSize(NowPlayingArtSize, NowPlayingArtSize);
-    m_artwork->setAlignment(Qt::AlignCenter);
-
-    m_title->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    m_subtitle->setTextInteractionFlags(Qt::TextSelectableByMouse);
-
-    auto* text = new QVBoxLayout;
-    text->setContentsMargins(0, 0, 0, 0);
-    text->setSpacing(2);
-    text->addWidget(m_title);
-    text->addWidget(m_subtitle);
-    text->addStretch();
-
-    auto* layout = new QHBoxLayout{this};
-    layout->setContentsMargins(10, 6, 12, 6);
-    layout->setSpacing(10);
-    layout->addWidget(m_artwork);
-    layout->addLayout(text, 1);
-
-    QObject::connect(m_player, &PlayerController::currentTrackChanged, this, &ClassicNowPlaying::updateTrack);
-    QObject::connect(m_player, &PlayerController::currentTrackUpdated, this, &ClassicNowPlaying::updateTrack);
-    QObject::connect(m_cover, &CoverProvider::coverAdded, this, [this](const Track& track) { updateCover(track); });
-
-    updateTrack(m_player->currentTrack());
-}
-
-QString ClassicNowPlaying::name() const
-{
-    return tr("Now Playing Card");
-}
-
-QString ClassicNowPlaying::layoutName() const
-{
-    return u"ClassicNowPlaying"_s;
-}
-
-void ClassicNowPlaying::updateTrack(const Track& track)
-{
-    if(!track.isValid()) {
-        m_title->setText(tr("Nothing playing"));
-        m_subtitle->clear();
-        m_subtitle->hide();
-        m_artwork->clear();
-        return;
-    }
-
-    const QString title = track.title();
-    m_title->setText(title.isEmpty() ? track.filename() : title);
-
-    QStringList subtitle;
-    if(const QString artists = track.artistsJoined(u", "_s); !artists.isEmpty()) {
-        subtitle.append(artists);
-    }
-    if(const QString album = track.album(); !album.isEmpty()) {
-        subtitle.append(album);
-    }
-
-    m_subtitle->setText(subtitle.join(u" · "_s));
-    m_subtitle->setVisible(!subtitle.isEmpty());
-
-    updateCover(track);
-}
-
-void ClassicNowPlaying::updateCover(const Track& track)
-{
-    if(!track.isValid()) {
-        return;
-    }
-
-    applyCover(m_artwork, m_cover->trackCoverThumbnail(track, QSize{NowPlayingArtSize, NowPlayingArtSize}),
-               NowPlayingArtSize, 8);
-}
-
-/* ------------------------------------------------------ selection card */
-
-ClassicSelectionCard::ClassicSelectionCard(TrackSelectionController* selection, CoverProvider* cover, QWidget* parent)
-    : FyWidget{parent}
-    , m_selection{selection}
     , m_cover{cover}
     , m_artwork{makeLabel(this, u"cdArtworkLarge"_s)}
     , m_title{makeLabel(this, u"cdCardTitle"_s)}
@@ -194,12 +108,13 @@ ClassicSelectionCard::ClassicSelectionCard(TrackSelectionController* selection, 
     , m_formatValue{makeLabel(this, u"cdCardValue"_s)}
     , m_playsValue{makeLabel(this, u"cdCardValue"_s)}
 {
-    setObjectName(u"classicSelectionCard"_s);
+    setObjectName(u"classicNowPlayingCard"_s);
 
     m_artwork->setFixedSize(SelectionArtSize, SelectionArtSize);
     m_artwork->setAlignment(Qt::AlignCenter);
 
     m_title->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    m_title->setWordWrap(true);
     m_subtitle->setTextInteractionFlags(Qt::TextSelectableByMouse);
     m_subtitle->setWordWrap(true);
 
@@ -239,37 +154,35 @@ ClassicSelectionCard::ClassicSelectionCard(TrackSelectionController* selection, 
     rows->addWidget(m_playsValue, 1, 1);
     rows->setColumnStretch(1, 1);
 
-    auto* layout = new QVBoxLayout{this};
-    layout->setContentsMargins(14, 14, 14, 14);
-    layout->setSpacing(10);
-    layout->addLayout(head);
-    layout->addWidget(separator);
-    layout->addLayout(rows);
-    layout->addStretch();
+    auto* root = new QVBoxLayout{this};
+    root->setContentsMargins(14, 14, 14, 14);
+    root->setSpacing(10);
+    root->addLayout(head);
+    root->addWidget(separator);
+    root->addLayout(rows);
+    root->addStretch();
 
-    QObject::connect(m_selection, &TrackSelectionController::displaySelectionChanged, this,
-                     &ClassicSelectionCard::updateTrack);
+    QObject::connect(m_player, &PlayerController::currentTrackChanged, this, &ClassicNowPlayingCard::updateTrack);
+    QObject::connect(m_player, &PlayerController::currentTrackUpdated, this, &ClassicNowPlayingCard::updateTrack);
     QObject::connect(m_cover, &CoverProvider::coverAdded, this, [this](const Track& track) { updateCover(track); });
 
-    updateTrack();
+    updateTrack(m_player->currentTrack());
 }
 
-QString ClassicSelectionCard::name() const
+QString ClassicNowPlayingCard::name() const
 {
-    return tr("Selection Card");
+    return tr("Now Playing");
 }
 
-QString ClassicSelectionCard::layoutName() const
+QString ClassicNowPlayingCard::layoutName() const
 {
-    return u"ClassicSelectionCard"_s;
+    return u"ClassicNowPlayingCard"_s;
 }
 
-void ClassicSelectionCard::updateTrack()
+void ClassicNowPlayingCard::updateTrack(const Track& track)
 {
-    const Track track = m_selection->displayTrack();
-
     if(!track.isValid()) {
-        m_title->setText(tr("No Selection"));
+        m_title->setText(tr("Nothing playing"));
         m_subtitle->clear();
         m_subtitle->hide();
         m_formatValue->setText(u"—"_s);
@@ -309,9 +222,9 @@ void ClassicSelectionCard::updateTrack()
     updateCover(track);
 }
 
-void ClassicSelectionCard::updateCover(const Track& track)
+void ClassicNowPlayingCard::updateCover(const Track& track)
 {
-    const Track current = m_selection->displayTrack();
+    const Track current = m_player->currentTrack();
     if(!track.isValid() || !current.isValid() || track.id() != current.id()) {
         return;
     }
