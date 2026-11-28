@@ -17,10 +17,12 @@
 #include <QString>
 #include <QVector>
 
+class QEvent;
 class QJsonObject;
 class QLabel;
 class QLineEdit;
 class QPaintEvent;
+class QScrollBar;
 class QTimer;
 class QTreeWidget;
 class QTreeWidgetItem;
@@ -97,10 +99,19 @@ public:
 
 protected:
     void paintEvent(QPaintEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
+    void applyCardAppearance();
+    void revealScrollbars();
+    void hideScrollbars();
+
+    Application* m_core;
     PlaylistWidget* m_playlist;
     QLineEdit* m_search;
+    QTimer* m_scrollHideTimer;
+    QVector<QScrollBar*> m_scrollbars;
+    bool m_scrollbarsVisible{false};
     bool m_finalised{false};
 };
 

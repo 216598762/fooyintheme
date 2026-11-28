@@ -427,7 +427,9 @@ QProgressBar::chunk {
 
 /* The playlist card: rounded frame painted by the widget, so the view, header
    and search field all stay transparent, rows are plain (no banding) and only
-   the selection is highlighted. */
+   the selection is highlighted. Rows take the card's black and the selection the
+   blue of the playing row, both set by the widget itself, so they are not
+   repeated here. */
 #cdPlaylistBody,
 #PlaylistView {
     background: transparent;
@@ -442,8 +444,7 @@ QProgressBar::chunk {
 }
 
 #PlaylistView::item:selected {
-    background-color: #6A9FB5;
-    color: #101010;
+    color: #F5F5F5;
 }
 
 #cdPlaylistBody QHeaderView::section {

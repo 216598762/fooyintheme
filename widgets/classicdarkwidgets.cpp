@@ -6,18 +6,25 @@
 
 #include "classicdarkwidgets.h"
 
+#include <core/application.h>
 #include <core/library/musiclibrary.h>
 #include <core/player/playercontroller.h>
 #include <core/track.h>
 #include <gui/coverprovider.h>
+#include <gui/guiutils.h>
+#include <gui/internalguisettings.h>
 #include <gui/layout/editablelayout.h>
+#include "playlist/playlistview.h"
 #include "playlist/playlistwidget.h"
+#include <utils/settings/settingsmanager.h>
 #include <utils/stringutils.h>
 #include <utils/utils.h>
 
 #include <QDir>
+#include <QEvent>
 #include <QFrame>
 #include <QHBoxLayout>
+#include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
 #include <QLocale>
@@ -25,6 +32,7 @@
 #include <QPainterPath>
 #include <QResizeEvent>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QStringList>
 #include <QTimer>
 #include <QTreeWidget>
@@ -32,6 +40,7 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 
@@ -40,6 +49,12 @@ namespace {
 constexpr int NowPlayingArtSize = 56;
 constexpr int CoverArtRadius    = 12;
 constexpr int CoverArtMinSize   = 64;
+
+//: The card's black: the playlist paints its rows in it so they match the panel.
+constexpr auto CardBackground = "#171717"_L1;
+
+//: How long the playlist's scrollbar stays on screen after the last scroll.
+constexpr int ScrollbarHideDelay = 800;
 
 QLabel* makeLabel(QWidget* parent, const QString& objectName)
 {
@@ -55,6 +70,23 @@ QString quotedValue(QString value)
     value.replace(uR"(\)"_s, uR"(\\)"_s);
     value.replace(uR"(")"_s, uR"(\")"_s);
     return uR"("%1")"_s.arg(value);
+}
+
+//: A playlist scrollbar is invisible until the list is actually scrolled, but keeps
+//: its lane so the rows never shift sideways when the handle comes back.
+QString scrollBarStyle(bool visible)
+{
+    const QString handle = visible ? u"#505050"_s : u"transparent"_s;
+
+    return uR"(
+        QScrollBar:vertical { background: transparent; width: 10px; margin: 0; }
+        QScrollBar:horizontal { background: transparent; height: 10px; margin: 0; }
+        QScrollBar::handle:vertical { background: %1; min-height: 28px; border-radius: 5px; }
+        QScrollBar::handle:horizontal { background: %1; min-width: 28px; border-radius: 5px; }
+        QScrollBar::handle:hover { background: %2; }
+        QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
+        QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
+    )"_s.arg(handle, visible ? u"#7D7D7D"_s : handle);
 }
 
 QStringList sortedKeys(const QHash<QString, int>& values)
@@ -437,9 +469,11 @@ ClassicPlaylist::ClassicPlaylist(ActionManager* actionManager, PlaylistInteracto
                                  TrackSelectionController* selection, CoverProvider* cover, Application* core,
                                  GuiStyleProvider* styleProvider, QWidget* parent)
     : FyWidget{parent}
+    , m_core{core}
     , m_playlist{PlaylistWidget::createMainPlaylist(actionManager, playlistInteractor, selection, cover, core,
                                                     styleProvider, this)}
     , m_search{new QLineEdit{this}}
+    , m_scrollHideTimer{new QTimer{this}}
 {
     setObjectName(u"classicPlaylist"_s);
 
@@ -464,6 +498,12 @@ ClassicPlaylist::ClassicPlaylist(ActionManager* actionManager, PlaylistInteracto
     root->setSpacing(10);
     root->addWidget(m_search);
     root->addWidget(m_playlist, 1);
+
+    m_scrollHideTimer->setSingleShot(true);
+    m_scrollHideTimer->setInterval(ScrollbarHideDelay);
+    QObject::connect(m_scrollHideTimer, &QTimer::timeout, this, &ClassicPlaylist::hideScrollbars);
+
+    applyCardAppearance();
 }
 
 QString ClassicPlaylist::name() const
@@ -505,6 +545,121 @@ void ClassicPlaylist::finalise()
     if(m_playlist) {
         m_playlist->finalise();
     }
+
+    // The playlist reloads its view while finalising, so the card's colours are
+    // re-applied here rather than only in the constructor.
+    applyCardAppearance();
+}
+
+void ClassicPlaylist::applyCardAppearance()
+{
+    auto* view = m_playlist ? m_playlist->findChild<PlaylistView*>() : nullptr;
+    if(!view) {
+        return;
+    }
+
+    // The selection takes the blue the track list already uses for the playing row,
+    // so the two highlights agree even when that colour is changed in fooyin's
+    // settings; the theme's accent is only the fallback.
+    QColor selection;
+    if(m_core && m_core->settingsManager()) {
+        selection = m_core->settingsManager()
+                        ->value<Settings::Gui::Internal::PlaylistPlayingRowColour>()
+                        .value<QColor>();
+    }
+    if(!selection.isValid()) {
+        selection = Gui::defaultPlayingRowColour();
+    }
+
+    // A style sheet set on the view outranks the theme's, which paints every view
+    // with the window background and the accent selection; here the rows take the
+    // card's black and the selection the playing row's blue.
+    const QString selectionCss = u"rgba(%1, %2, %3, %4)"_s.arg(selection.red())
+                                     .arg(selection.green())
+                                     .arg(selection.blue())
+                                     .arg(selection.alphaF(), 0, 'f', 3);
+
+    view->setStyleSheet(uR"(
+        #PlaylistView {
+            background-color: %1;
+            alternate-background-color: %1;
+            selection-background-color: %2;
+            selection-color: #F5F5F5;
+        }
+    )"_s.arg(QString::fromLatin1(CardBackground), selectionCss));
+
+    const QColor card{QString::fromLatin1(CardBackground)};
+
+    QPalette palette = view->palette();
+    palette.setColor(QPalette::Base, card);
+    palette.setColor(QPalette::AlternateBase, card);
+    palette.setColor(QPalette::Highlight, selection);
+    palette.setColor(QPalette::Inactive, QPalette::Highlight, selection);
+    view->setPalette(palette);
+    view->viewport()->setPalette(palette);
+
+    if(auto* header = view->header()) {
+        QPalette headerPalette = header->palette();
+        headerPalette.setColor(QPalette::Base, card);
+        headerPalette.setColor(QPalette::Window, card);
+        header->setPalette(headerPalette);
+    }
+
+    for(QScrollBar* bar : {view->verticalScrollBar(), view->horizontalScrollBar()}) {
+        if(!bar || m_scrollbars.contains(bar)) {
+            continue;
+        }
+
+        m_scrollbars.append(bar);
+        bar->installEventFilter(this);
+        bar->setStyleSheet(scrollBarStyle(false));
+
+        QObject::connect(bar, &QScrollBar::valueChanged, this, &ClassicPlaylist::revealScrollbars);
+        QObject::connect(bar, &QScrollBar::sliderPressed, this, &ClassicPlaylist::revealScrollbars);
+    }
+}
+
+void ClassicPlaylist::revealScrollbars()
+{
+    if(m_scrollbars.isEmpty()) {
+        return;
+    }
+
+    if(!m_scrollbarsVisible) {
+        m_scrollbarsVisible = true;
+        for(QScrollBar* bar : std::as_const(m_scrollbars)) {
+            bar->setStyleSheet(scrollBarStyle(true));
+        }
+    }
+
+    m_scrollHideTimer->start();
+}
+
+void ClassicPlaylist::hideScrollbars()
+{
+    if(!m_scrollbarsVisible) {
+        return;
+    }
+
+    m_scrollbarsVisible = false;
+    for(QScrollBar* bar : std::as_const(m_scrollbars)) {
+        bar->setStyleSheet(scrollBarStyle(false));
+    }
+}
+
+bool ClassicPlaylist::eventFilter(QObject* watched, QEvent* event)
+{
+    // Reaching for the scrollbar brings it back, so it stays usable while hidden.
+    if(m_scrollbars.contains(qobject_cast<QScrollBar*>(watched))) {
+        if(event->type() == QEvent::Enter) {
+            revealScrollbars();
+        }
+        else if(event->type() == QEvent::Leave) {
+            m_scrollHideTimer->start();
+        }
+    }
+
+    return FyWidget::eventFilter(watched, event);
 }
 
 void ClassicPlaylist::paintEvent(QPaintEvent* /*event*/)
@@ -516,7 +671,7 @@ void ClassicPlaylist::paintEvent(QPaintEvent* /*event*/)
     // paints over the corners.
     QPainterPath path;
     path.addRoundedRect(QRectF{rect()}.adjusted(0.5, 0.5, -0.5, -0.5), CoverArtRadius, CoverArtRadius);
-    painter.fillPath(path, QColor(u"#171717"_s));
+    painter.fillPath(path, QColor{QString::fromLatin1(CardBackground)});
     painter.strokePath(path, QColor(u"#292929"_s));
 }
 
