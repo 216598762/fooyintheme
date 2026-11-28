@@ -163,7 +163,7 @@ rather than faked with styling:
 | Widget | Layout name | Shows |
 | --- | --- | --- |
 | Library Sidebar | `ClassicLibrarySidebar` | `LIBRARY` heading, then a tree of All Music and the Artists / Albums / Genres categories, with a count per category and per value |
-| Now Playing Card | `ClassicNowPlayingCard` | 96 px rounded cover, title, artist · album, then `Format` and `Plays` rows — the mockup's right-hand rail |
+| Now Playing Card | `ClassicNowPlayingCard` | A square rounded cover that fills the panel width, inset by the card's margin, then title, artist · album and the `Format` / `Plays` rows |
 
 Both are in `widgets/classicdarkwidgets.{h,cpp}` as ordinary `FyWidget`
 subclasses. `nix/patches/classic-dark-widgets.patch` copies them into
