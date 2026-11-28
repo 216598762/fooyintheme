@@ -147,7 +147,7 @@ is styling:
 
 | In the mockup | How the theme provides it |
 | --- | --- |
-| Sidebar of library categories with counts (`All Music 1,284`) | `ClassicLibrarySidebar` |
+| Sidebar of library categories with counts (`All Music 1,284`) | `ClassicLibrarySidebar` — fooyin's `LibraryTree` in the theme's card |
 | Rounded search field over a plain, unbanded playlist | `ClassicPlaylist` — the search field and fooyin's own playlist view in one card |
 | Card-style now-playing block with format and play count | `ClassicNowPlayingCard`, filling the right-hand rail |
 | Album art panel beside the lyrics | not in the layout — the now-playing card carries the cover instead |
@@ -160,16 +160,15 @@ menus, inputs, scrollbars, headers, tabs, sliders and item rows.
 
 ## Custom widgets
 
-Two panels the mockup has, and fooyin does not, are added as real widgets
-rather than faked with styling:
+The mockup's panels are added as real widgets rather than faked with styling:
 
 | Widget | Layout name | Shows |
 | --- | --- | --- |
 | Playlist | `ClassicPlaylist` | Rounded card with a search field on top and fooyin's playlist view below it: plain rows on the card's black, no banding, a selection highlight in the same blue fooyin tints the playing row with, and a scrollbar that only appears while the list is scrolled |
-| Library Sidebar | `ClassicLibrarySidebar` | The playlist's rounded card with a `LIBRARY` heading, then a flat list in the library tree's row format: All Music and the Artists / Albums / Genres categories, each opening onto its values, name on the left and count on the right |
+| Library Sidebar | `ClassicLibrarySidebar` | The playlist's rounded card with a `LIBRARY` heading, then fooyin's own library tree as a plain list: header and grouping selector off, so rows, branch arrows, cover thumbnails and double-click playback behave exactly as in the full library tree |
 | Now Playing Card | `ClassicNowPlayingCard` | A square rounded cover that fills the panel width, inset by the card's margin, then title, artist · album and the playing track's metadata / location / general values under small muted headings |
 
-Both are in `widgets/classicdarkwidgets.{h,cpp}` as ordinary `FyWidget`
+They are in `widgets/classicdarkwidgets.{h,cpp}` as ordinary `FyWidget`
 subclasses. `nix/patches/classic-dark-widgets.patch` copies them into
 `src/gui/classicdark/`, adds the source to `src/gui/CMakeLists.txt`, and
 registers them next to the built-in widgets in `Widgets::registerWidgets()`:
@@ -185,7 +184,8 @@ provider creates widgets by layout name, they appear under **Layout → Add
 widget**, and a `.fyl` refers to them by that name. `layout/classic-dark.fyl`
 does exactly that:
 
-- `ClassicLibrarySidebar` is the left column, where `LibraryTree` used to be.
+- `ClassicLibrarySidebar` is the left column: fooyin's `LibraryTree` inside the
+  theme's card, so the column browses the library itself.
 - `ClassicPlaylist` replaces the layout's separate `SearchBar` + `Playlist` pair:
   the search field and the playlist share one card, and the field filters the
   playlist through the widget's own search handling.
@@ -201,33 +201,19 @@ does exactly that:
 Both read fooyin's models rather than copies: the card follows
 `PlayerController::currentTrack()` and `currentTrackUpdated()`, artwork comes
 from `CoverProvider` (including the `coverAdded` signal, so late-loading covers
-appear), and the sidebar is built from `MusicLibrary::libraryTracks()`.
+appear), and the sidebar *is* `LibraryTree`, so it reads the library model
+directly.
 Everything visual is in `theme/classic-dark.qss` under their object names
 (`#classicNowPlayingCard`, `#cdArtwork`, `#cdCardTitle`, `#cdCardValue`,
 `#cdLibraryTree`, …), so a colour or font change there restyles them.
 
-### Filtering from the sidebar
+### The sidebar's list
 
-Counts are computed by walking the library once: artists from
-`Track::artists()`, albums from `Track::album()`, genres from `Track::genres()`,
-each counted once per track. The tree is rebuilt — coalesced through a
-zero-delay timer — when the library reports `tracksLoaded`, `tracksAdded`,
-`tracksUpdated`, `tracksDeleted`, `tracksMetadataChanged` or
-`visibleLibraryTracksChanged`.
-
-Clicking a leaf sends a request to every searchable widget in the layout:
-
-```cpp
-const WidgetList widgets = m_layout->findWidgetsByFeatures(FyWidget::Search | FyWidget::ExclusiveSearch);
-widget->searchEvent(SearchRequest{query, EmptySearchMode::Clear});
-```
-
-The query is written in fooyin's own query language — `artist IS "Aphex Twin"`,
-`album IS "Kid A"`, `genre IS "Trip Hop"` — quoted the way fooyin's autoplaylist
-builder quotes values, so backslashes and quotes inside metadata survive. The
-playlist (`ExclusiveSearch`) handles it exactly as if you had typed it into a
-search bar, which filters the view and never modifies the playlist. All Music
-sends an empty request, which clears the filter.
+The sidebar lists no categories of its own. It hosts fooyin's `LibraryTree` with
+the header row and the grouping selector switched off, so the rows, branch
+arrows, cover thumbnails, context menu and double-click playback are the library
+tree's own. The card paints the panel, and the tree's viewport is given the
+card's black so the list does not sit on a differently coloured rectangle.
 
 `Recently Added` is deliberately not one of the rows: fooyin's query language
 has date comparisons, but there is no track accessor for an added timestamp that

@@ -7,20 +7,19 @@
 #include "classicdarkwidgets.h"
 
 #include <core/application.h>
-#include <core/library/musiclibrary.h>
 #include <core/player/playercontroller.h>
 #include <core/track.h>
 #include <gui/coverprovider.h>
 #include <gui/guiutils.h>
 #include <gui/internalguisettings.h>
-#include <gui/layout/editablelayout.h>
+#include "librarytree/librarytreeview.h"
+#include "librarytree/librarytreewidget.h"
 #include "playlist/playlistview.h"
 #include "playlist/playlistwidget.h"
 #include <utils/settings/settingsmanager.h>
 #include <utils/stringutils.h>
 #include <utils/utils.h>
 
-#include <QApplication>
 #include <QDir>
 #include <QEvent>
 #include <QFrame>
@@ -35,13 +34,7 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QStringList>
-#include <QStyle>
-#include <QStyledItemDelegate>
-#include <QStyleOptionViewItem>
 #include <QTimer>
-#include <QTreeView>
-#include <QTreeWidget>
-#include <QTreeWidgetItemIterator>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -61,27 +54,11 @@ constexpr auto CardBackground = "#171717"_L1;
 //: How long the playlist's scrollbar stays on screen after the last scroll.
 constexpr int ScrollbarHideDelay = 800;
 
-//: One list row, in the layout fooyin's library tree uses: the name on the left,
-//: the count on the right, and a chevron when the row opens onto more entries.
-constexpr int LibraryRowPadding  = 6;
-constexpr int LibraryRowInset    = 4;
-constexpr int LibraryChevronSize = 4;
-constexpr int LibraryCountRole   = Qt::UserRole + 2;
-
 QLabel* makeLabel(QWidget* parent, const QString& objectName)
 {
     auto* label = new QLabel{parent};
     label->setObjectName(objectName);
     return label;
-}
-
-//: Values passed to fooyin's query language are quoted the way its own query
-//: builder quotes them.
-QString quotedValue(QString value)
-{
-    value.replace(uR"(\)"_s, uR"(\\)"_s);
-    value.replace(uR"(")"_s, uR"(\")"_s);
-    return uR"("%1")"_s.arg(value);
 }
 
 //: A playlist scrollbar is invisible until the list is actually scrolled, but keeps
@@ -101,90 +78,6 @@ QString scrollBarStyle(bool visible)
     )"_s.arg(handle, visible ? u"#7D7D7D"_s : handle);
 }
 
-class ClassicLibraryItemDelegate : public QStyledItemDelegate
-{
-public:
-    using QStyledItemDelegate::QStyledItemDelegate;
-
-    void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override
-    {
-        QStyleOptionViewItem opt{option};
-        initStyleOption(&opt, index);
-        opt.text.clear();
-
-        QStyle* style = opt.widget ? opt.widget->style() : QApplication::style();
-
-        // The row and its hover / selection fill come from the theme's item rules;
-        // only the contents are drawn here.
-        style->drawControl(QStyle::CE_ItemViewItem, &opt, painter, opt.widget);
-
-        const bool selected    = opt.state.testFlag(QStyle::State_Selected);
-        const bool hasChildren = index.model() && index.model()->rowCount(index) > 0;
-
-        painter->save();
-        painter->setRenderHint(QPainter::Antialiasing);
-
-        const QRect rect = opt.rect.adjusted(LibraryRowInset, 0, -LibraryRowInset, 0);
-        int left         = rect.left();
-
-        if(hasChildren) {
-            const auto* view  = qobject_cast<const QTreeView*>(opt.widget);
-            const bool opened = view && view->isExpanded(index);
-
-            const QPointF centre{static_cast<qreal>(left + LibraryChevronSize), rect.center().y() + 0.5};
-
-            QPainterPath chevron;
-            if(opened) {
-                chevron.moveTo(centre.x() - LibraryChevronSize, centre.y() - LibraryChevronSize * 0.5);
-                chevron.lineTo(centre.x() + LibraryChevronSize, centre.y() - LibraryChevronSize * 0.5);
-                chevron.lineTo(centre.x(), centre.y() + LibraryChevronSize);
-            }
-            else {
-                chevron.moveTo(centre.x() - LibraryChevronSize * 0.5, centre.y() - LibraryChevronSize);
-                chevron.lineTo(centre.x() + LibraryChevronSize * 0.75, centre.y());
-                chevron.lineTo(centre.x() - LibraryChevronSize * 0.5, centre.y() + LibraryChevronSize);
-            }
-            chevron.closeSubpath();
-
-            painter->fillPath(chevron, QColor{selected ? u"#F5F5F5"_s : u"#7D7D7D"_s});
-            left += 2 * LibraryChevronSize + 6;
-        }
-
-        painter->setFont(opt.font);
-
-        const QString count = index.data(LibraryCountRole).toString();
-        const int countWidth = count.isEmpty() ? 0 : opt.fontMetrics.horizontalAdvance(count) + LibraryChevronSize;
-        const QRect textRect{left, rect.top(), std::max(0, rect.right() - left - countWidth), rect.height()};
-
-        painter->setPen(QColor{selected ? u"#F5F5F5"_s : u"#D0D0D0"_s});
-        painter->drawText(textRect, Qt::AlignLeft | Qt::AlignVCenter,
-                          opt.fontMetrics.elidedText(index.data(Qt::DisplayRole).toString(), Qt::ElideRight,
-                                                     textRect.width()));
-
-        if(countWidth > 0) {
-            painter->setPen(QColor{u"#505050"_s});
-            painter->drawText(rect, Qt::AlignRight | Qt::AlignVCenter, count);
-        }
-
-        painter->restore();
-    }
-
-    [[nodiscard]] QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override
-    {
-        QSize size = QStyledItemDelegate::sizeHint(option, index);
-        size.setHeight(std::max(size.height(), option.fontMetrics.height() + 2 * LibraryRowPadding));
-        return size;
-    }
-};
-
-QStringList sortedKeys(const QHash<QString, int>& values)
-{
-    QStringList keys = values.keys();
-    std::sort(keys.begin(), keys.end(), [](const QString& first, const QString& second) {
-        return first.compare(second, Qt::CaseInsensitive) < 0;
-    });
-    return keys;
-}
 } // namespace
 
 /* --------------------------------------------------------- cover art */
@@ -765,57 +658,45 @@ void ClassicPlaylist::paintEvent(QPaintEvent* /*event*/)
 
 /* --------------------------------------------------- library sidebar */
 
-ClassicLibrarySidebar::ClassicLibrarySidebar(MusicLibrary* library, EditableLayout* layout, QWidget* parent)
+ClassicLibrarySidebar::ClassicLibrarySidebar(ActionManager* actionManager, PlaylistController* playlistController,
+                                             TrackSelectionController* selection, LibraryTreeController* controller,
+                                             Application* core, CoverRepository* coverRepository,
+                                             GuiStyleProvider* styleProvider, QWidget* parent)
     : FyWidget{parent}
-    , m_library{library}
-    , m_layout{layout}
-    , m_tree{new QTreeWidget{this}}
-    , m_rebuildTimer{new QTimer{this}}
+    , m_tree{new LibraryTreeWidget{actionManager, playlistController, selection, controller, core, coverRepository,
+                                   styleProvider, this}}
 {
     setObjectName(u"classicLibrarySidebar"_s);
+    m_tree->setObjectName(u"cdLibraryTree"_s);
+
+    // fooyin's own library tree, without the parts the rail has no room for: the
+    // header row and the grouping selector. What is left is the list itself.
+    LibraryTreeWidget::ConfigData config = m_tree->currentConfig();
+    config.showHeader                    = false;
+    config.showControls                  = false;
+    m_tree->applyConfig(config);
+
+    // The tree paints its viewport with the palette's base, which the theme sets to
+    // the window black; the card is a shade lighter, so the view takes the card's.
+    if(auto* view = m_tree->findChild<LibraryTreeView*>()) {
+        const QColor card{QString::fromLatin1(CardBackground)};
+
+        QPalette palette = view->palette();
+        palette.setColor(QPalette::Base, card);
+        palette.setColor(QPalette::AlternateBase, card);
+        view->setPalette(palette);
+        view->viewport()->setPalette(palette);
+        view->setViewPalette(palette);
+    }
 
     auto* heading = makeLabel(this, u"cdLibraryHeading"_s);
     heading->setText(tr("LIBRARY"));
-
-    // A plain list in the library tree's row format: no header, no branch lines and
-    // no decoration column, the rows themselves carry the chevron and the count.
-    m_tree->setObjectName(u"cdLibraryTree"_s);
-    m_tree->setColumnCount(1);
-    m_tree->setHeaderHidden(true);
-    m_tree->setRootIsDecorated(false);
-    m_tree->setIndentation(16);
-    m_tree->setUniformRowHeights(true);
-    m_tree->setItemDelegate(new ClassicLibraryItemDelegate{m_tree});
-    m_tree->setSelectionMode(QAbstractItemView::SingleSelection);
-    m_tree->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
-    m_tree->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    m_tree->setFrameShape(QFrame::NoFrame);
-    m_tree->setTextElideMode(Qt::ElideRight);
-    m_tree->setExpandsOnDoubleClick(false);
 
     auto* root = new QVBoxLayout{this};
     root->setContentsMargins(12, 12, 12, 12);
     root->setSpacing(10);
     root->addWidget(heading);
     root->addWidget(m_tree, 1);
-
-    QObject::connect(m_tree, &QTreeWidget::itemClicked, this, &ClassicLibrarySidebar::handleItemClicked);
-
-    m_rebuildTimer->setSingleShot(true);
-    m_rebuildTimer->setInterval(0);
-    QObject::connect(m_rebuildTimer, &QTimer::timeout, this, &ClassicLibrarySidebar::rebuild);
-
-    if(m_library) {
-        const auto schedule = [this]() { scheduleRebuild(); };
-        QObject::connect(m_library, &MusicLibrary::tracksLoaded, this, schedule);
-        QObject::connect(m_library, &MusicLibrary::tracksAdded, this, schedule);
-        QObject::connect(m_library, &MusicLibrary::tracksUpdated, this, schedule);
-        QObject::connect(m_library, &MusicLibrary::tracksDeleted, this, schedule);
-        QObject::connect(m_library, &MusicLibrary::tracksMetadataChanged, this, schedule);
-        QObject::connect(m_library, &MusicLibrary::visibleLibraryTracksChanged, this, schedule);
-    }
-
-    rebuild();
 }
 
 QString ClassicLibrarySidebar::name() const
@@ -839,104 +720,5 @@ void ClassicLibrarySidebar::paintEvent(QPaintEvent* /*event*/)
     path.addRoundedRect(QRectF{rect()}.adjusted(0.5, 0.5, -0.5, -0.5), CoverArtRadius, CoverArtRadius);
     painter.fillPath(path, QColor{QString::fromLatin1(CardBackground)});
     painter.strokePath(path, QColor(u"#292929"_s));
-}
-
-void ClassicLibrarySidebar::scheduleRebuild()
-{
-    m_rebuildTimer->start();
-}
-
-void ClassicLibrarySidebar::rebuild()
-{
-    const QString previous = m_tree->currentItem() ? m_tree->currentItem()->data(0, Qt::UserRole).toString()
-                                                  : QString{};
-
-    m_tree->clear();
-
-    const TrackList tracks = m_library ? m_library->libraryTracks() : TrackList{};
-
-    QHash<QString, int> artists;
-    QHash<QString, int> albums;
-    QHash<QString, int> genres;
-
-    for(const Track& track : tracks) {
-        for(const QString& artist : track.artists()) {
-            if(!artist.isEmpty()) {
-                ++artists[artist];
-            }
-        }
-        if(const QString album = track.album(); !album.isEmpty()) {
-            ++albums[album];
-        }
-        for(const QString& genre : track.genres()) {
-            if(!genre.isEmpty()) {
-                ++genres[genre];
-            }
-        }
-    }
-
-    const auto addRow = [this](QTreeWidgetItem* parent, const QString& text, const QString& count,
-                               const QString& query, bool leaf) {
-        auto* item = parent ? new QTreeWidgetItem{parent} : new QTreeWidgetItem{m_tree};
-        item->setText(0, text);
-        item->setData(0, LibraryCountRole, count);
-        item->setData(0, Qt::UserRole, query);
-        item->setData(0, Qt::UserRole + 1, leaf);
-        return item;
-    };
-
-    addRow(nullptr, tr("All Music"), QString::number(tracks.size()), QString{}, true);
-
-    const auto addCategory = [&](const QString& title, const QHash<QString, int>& values, const QString& field) {
-        auto* category = addRow(nullptr, title, QString::number(values.size()), QString{}, false);
-        for(const QString& value : sortedKeys(values)) {
-            addRow(category, value, QString::number(values.value(value)),
-                   field + u" IS "_s + quotedValue(value), true);
-        }
-        return category;
-    };
-
-    addCategory(tr("Artists"), artists, u"artist"_s);
-    addCategory(tr("Albums"), albums, u"album"_s);
-    addCategory(tr("Genres"), genres, u"genre"_s);
-
-    if(!previous.isEmpty()) {
-        for(QTreeWidgetItemIterator it{m_tree}; *it; ++it) {
-            if((*it)->data(0, Qt::UserRole).toString() == previous) {
-                m_tree->setCurrentItem(*it);
-                break;
-            }
-        }
-    }
-}
-
-void ClassicLibrarySidebar::handleItemClicked(QTreeWidgetItem* item, int /*column*/)
-{
-    if(!item) {
-        return;
-    }
-
-    if(!item->data(0, Qt::UserRole + 1).toBool()) {
-        item->setExpanded(!item->isExpanded());
-        return;
-    }
-
-    applyFilter(item->data(0, Qt::UserRole).toString());
-}
-
-void ClassicLibrarySidebar::applyFilter(const QString& query)
-{
-    if(!m_layout) {
-        return;
-    }
-
-    const SearchRequest request{query, EmptySearchMode::Clear};
-
-    const WidgetList widgets = m_layout->findWidgetsByFeatures(FyWidget::Search | FyWidget::ExclusiveSearch);
-    for(FyWidget* widget : widgets) {
-        if(widget && widget != this) {
-            widget->searchEvent(request);
-        }
-    }
 }
 } // namespace Fooyin

@@ -483,21 +483,17 @@ QProgressBar::chunk {
     padding: 2px 2px 2px 4px;
 }
 
-/* Rows are drawn by the widget in the library tree's format (name, count, chevron),
-   so only the row fill and its rounding are styled here. */
+/* The sidebar's list is fooyin's own library tree: rows, branch arrows and the
+   playing-row tint are all drawn by fooyin, so only the card's black and the text
+   size are set here. */
 #cdLibraryTree {
-    background-color: transparent;
+    background: transparent;
+    border: none;
+}
+
+#cdLibraryTree QTreeView {
+    background-color: #171717;
     border: none;
     outline: none;
-    padding: 2px 0;
-}
-
-#cdLibraryTree::item {
-    padding: 6px 6px;
-    border-radius: 8px;
-}
-
-#cdLibraryTree::item:selected {
-    background-color: #303030;
-    color: #F5F5F5;
+    font-size: 13px;
 }

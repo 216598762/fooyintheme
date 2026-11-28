@@ -24,8 +24,6 @@ class QLineEdit;
 class QPaintEvent;
 class QScrollBar;
 class QTimer;
-class QTreeWidget;
-class QTreeWidgetItem;
 
 namespace Fooyin {
 class ActionManager;
@@ -33,10 +31,12 @@ class Application;
 class ClassicCoverArt;
 class ClassicElidedLabel;
 class CoverProvider;
-class EditableLayout;
+class CoverRepository;
 class GuiStyleProvider;
-class MusicLibrary;
+class LibraryTreeController;
+class LibraryTreeWidget;
 class PlayerController;
+class PlaylistController;
 class PlaylistInteractor;
 class PlaylistWidget;
 class Track;
@@ -116,10 +116,9 @@ private:
 };
 
 /*!
- * The mockup's library sidebar: All Music / Artists / Albums / Genres with
- * counts down the right-hand side, each category expanding into its values.
- * Clicking a value filters every searchable widget in the layout (the playlist)
- * through its normal search handling; clicking All Music clears the filter.
+ * The mockup's library sidebar: fooyin's own library tree, with its header and
+ * grouping selector turned off, sitting in the playlist's card. Selecting,
+ * expanding and double-clicking behave exactly as in the full library tree.
  *
  * Layout name: ClassicLibrarySidebar
  */
@@ -128,7 +127,9 @@ class ClassicLibrarySidebar : public FyWidget
     Q_OBJECT
 
 public:
-    ClassicLibrarySidebar(MusicLibrary* library, EditableLayout* layout, QWidget* parent = nullptr);
+    ClassicLibrarySidebar(ActionManager* actionManager, PlaylistController* playlistController,
+                          TrackSelectionController* selection, LibraryTreeController* controller, Application* core,
+                          CoverRepository* coverRepository, GuiStyleProvider* styleProvider, QWidget* parent = nullptr);
 
     [[nodiscard]] QString name() const override;
     [[nodiscard]] QString layoutName() const override;
@@ -137,14 +138,6 @@ protected:
     void paintEvent(QPaintEvent* event) override;
 
 private:
-    void rebuild();
-    void scheduleRebuild();
-    void handleItemClicked(QTreeWidgetItem* item, int column);
-    void applyFilter(const QString& query);
-
-    MusicLibrary* m_library;
-    EditableLayout* m_layout;
-    QTreeWidget* m_tree;
-    QTimer* m_rebuildTimer;
+    LibraryTreeWidget* m_tree;
 };
 } // namespace Fooyin
