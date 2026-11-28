@@ -69,8 +69,8 @@ nix build github:<you>/fooyin-theme#theme  # just the .fyt + .qss
 }
 ```
 
-The flake has no committed `flake.lock`; the first build resolves
-`nixos-unstable` and writes one.
+`flake.lock` pins the `nixos-unstable` revision the theme was built against;
+run `nix flake update` to move it.
 
 ## How it applies itself
 
@@ -91,8 +91,11 @@ The flake has no committed `flake.lock`; the first build resolves
    palettes.
 3. **Layout** — `nix/launch.sh` copies `classic-dark.fyl` into
    `~/.config/fooyin/layouts/` (fooyin scans that directory) and writes
-   `Interface/ActiveLayout=Classic Dark` into `fooyin.state`, but only when no
-   layout has been chosen yet. Switching layouts afterwards sticks.
+   `Interface/ActiveLayout=Classic Dark` into
+   `~/.local/state/fooyin/fooyin.state`. That happens **once**: the launcher
+   drops a `classic-dark-applied` marker next to the state file, so a layout
+   you pick later in the Layout menu survives the next launch. Delete the
+   marker to have the layout re-applied.
 
 The shipped layout has `ApplyTheme` set to `false` and its embedded `Theme`
 blob removed — otherwise loading the export would overwrite the Base16 palette,
@@ -140,6 +143,57 @@ state blob is identical.
   distro package instead of the flake.
 - `index.html`, `css/` and `js/` are the coded mockup this theme was designed
   against — open `index.html` to see the intended look without building fooyin.
+
+## Troubleshooting
+
+The launcher reports what it resolved. Run it with the debug switch on:
+
+```sh
+FOOYIN_CLASSIC_DARK_DEBUG=1 nix run github:216598762/fooyintheme
+```
+
+It prints the config and state directories, whether the layout file is present
+(`~/.config/fooyin/layouts/classic-dark.fyl`), whether Classic Dark was made
+active or left alone, and the stylesheet path. Every problem it can hit is also
+printed as a `fooyin-classic-dark:` warning on stderr, and the launch continues
+rather than being aborted.
+
+**The window opens in fooyin's stock layout.** fooyin silently ignores an
+`Interface/ActiveLayout` value that does not match a `.fyl` it managed to load,
+and falls back to its built-in layout. Check both halves:
+
+```sh
+ls -l ~/.config/fooyin/layouts/
+grep -A5 '^\[Interface\]' ~/.local/state/fooyin/fooyin.state
+```
+
+If the file is there but the state names something else, the marker from an
+earlier launch is stopping the launcher from re-activating it — remove
+`~/.local/state/fooyin/classic-dark-applied` and start fooyin again.
+
+**`fy.layoutprovider: Couldn't open layout file` in the terminal.** Note the
+missing full stop: fooyin 0.15.1 prints `Couldn't open layout file` when it
+fails to *save* a layout and `Couldn't open layout file.` when it fails to *read*
+one. A save failure means `~/.config/fooyin/layouts/` is not writable by you,
+which also stops the layout being installed — look for a `fooyin-classic-dark:`
+warning from the launcher, and check the directory is not owned by root or a
+read-only symlink into the Nix store:
+
+```sh
+ls -ld ~/.config/fooyin ~/.config/fooyin/layouts
+```
+
+**Still the stock look.** Confirm you are running the wrapper rather than an
+unwrapped binary, since only the wrapper sets the environment:
+
+```sh
+type -a fooyin
+tr '\0' '\n' < /proc/$(pgrep -n fooyin)/environ | grep FOOYIN_STYLESHEET
+```
+
+The wrapped `fooyin` is a shell script in the Nix store; a direct
+`…/bin/fooyin` is the raw binary. Add `QT_LOGGING_RULES='fy.*=true'` to a launch
+to see fooyin's own layout, theme and path messages.
 
 ## Credits
 

@@ -1,8 +1,9 @@
 /* ------------------------------------------------------------------
    Classic Dark (Base16) — fooyin Qt stylesheet
 
-   fooyin has no stylesheet setting of its own, but Qt's QApplication
-   accepts "-stylesheet <file>", which is how the flake applies this.
+   fooyin has no stylesheet setting of its own; the flake's patch reads this
+   file's path from FOOYIN_STYLESHEET and applies it before the first widget
+   is created.
 
    Palette:
      base00 #151515  base01 #202020  base02 #303030  base03 #505050
