@@ -469,8 +469,10 @@ QProgressBar::chunk {
     border-color: #505050;
 }
 
+/* The sidebar paints its own rounded card, the same one the playlist has, so it
+   must stay transparent here or the corners would be filled in. */
 #classicLibrarySidebar {
-    background-color: #151515;
+    background: transparent;
 }
 
 #cdLibraryHeading {
@@ -481,15 +483,18 @@ QProgressBar::chunk {
     padding: 2px 2px 2px 4px;
 }
 
+/* Rows are drawn by the widget in the library tree's format (name, count, chevron),
+   so only the row fill and its rounding are styled here. */
 #cdLibraryTree {
     background-color: transparent;
     border: none;
     outline: none;
+    padding: 2px 0;
 }
 
 #cdLibraryTree::item {
-    padding: 6px 4px;
-    border-radius: 6px;
+    padding: 6px 6px;
+    border-radius: 8px;
 }
 
 #cdLibraryTree::item:selected {

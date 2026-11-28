@@ -166,7 +166,7 @@ rather than faked with styling:
 | Widget | Layout name | Shows |
 | --- | --- | --- |
 | Playlist | `ClassicPlaylist` | Rounded card with a search field on top and fooyin's playlist view below it: plain rows on the card's black, no banding, a selection highlight in the same blue fooyin tints the playing row with, and a scrollbar that only appears while the list is scrolled |
-| Library Sidebar | `ClassicLibrarySidebar` | `LIBRARY` heading, then a tree of All Music and the Artists / Albums / Genres categories, with a count per category and per value |
+| Library Sidebar | `ClassicLibrarySidebar` | The playlist's rounded card with a `LIBRARY` heading, then a flat list in the library tree's row format: All Music and the Artists / Albums / Genres categories, each opening onto its values, name on the left and count on the right |
 | Now Playing Card | `ClassicNowPlayingCard` | A square rounded cover that fills the panel width, inset by the card's margin, then title, artist · album and the playing track's metadata / location / general values under small muted headings |
 
 Both are in `widgets/classicdarkwidgets.{h,cpp}` as ordinary `FyWidget`

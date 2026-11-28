@@ -133,6 +133,9 @@ public:
     [[nodiscard]] QString name() const override;
     [[nodiscard]] QString layoutName() const override;
 
+protected:
+    void paintEvent(QPaintEvent* event) override;
+
 private:
     void rebuild();
     void scheduleRebuild();

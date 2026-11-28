@@ -20,6 +20,7 @@
 #include <utils/stringutils.h>
 #include <utils/utils.h>
 
+#include <QApplication>
 #include <QDir>
 #include <QEvent>
 #include <QFrame>
@@ -34,7 +35,11 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QStringList>
+#include <QStyle>
+#include <QStyledItemDelegate>
+#include <QStyleOptionViewItem>
 #include <QTimer>
+#include <QTreeView>
 #include <QTreeWidget>
 #include <QTreeWidgetItemIterator>
 #include <QVBoxLayout>
@@ -55,6 +60,13 @@ constexpr auto CardBackground = "#171717"_L1;
 
 //: How long the playlist's scrollbar stays on screen after the last scroll.
 constexpr int ScrollbarHideDelay = 800;
+
+//: One list row, in the layout fooyin's library tree uses: the name on the left,
+//: the count on the right, and a chevron when the row opens onto more entries.
+constexpr int LibraryRowPadding  = 6;
+constexpr int LibraryRowInset    = 4;
+constexpr int LibraryChevronSize = 4;
+constexpr int LibraryCountRole   = Qt::UserRole + 2;
 
 QLabel* makeLabel(QWidget* parent, const QString& objectName)
 {
@@ -88,6 +100,82 @@ QString scrollBarStyle(bool visible)
         QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
     )"_s.arg(handle, visible ? u"#7D7D7D"_s : handle);
 }
+
+class ClassicLibraryItemDelegate : public QStyledItemDelegate
+{
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+
+    void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override
+    {
+        QStyleOptionViewItem opt{option};
+        initStyleOption(&opt, index);
+        opt.text.clear();
+
+        QStyle* style = opt.widget ? opt.widget->style() : QApplication::style();
+
+        // The row and its hover / selection fill come from the theme's item rules;
+        // only the contents are drawn here.
+        style->drawControl(QStyle::CE_ItemViewItem, &opt, painter, opt.widget);
+
+        const bool selected    = opt.state.testFlag(QStyle::State_Selected);
+        const bool hasChildren = index.model() && index.model()->rowCount(index) > 0;
+
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing);
+
+        const QRect rect = opt.rect.adjusted(LibraryRowInset, 0, -LibraryRowInset, 0);
+        int left         = rect.left();
+
+        if(hasChildren) {
+            const auto* view  = qobject_cast<const QTreeView*>(opt.widget);
+            const bool opened = view && view->isExpanded(index);
+
+            const QPointF centre{static_cast<qreal>(left + LibraryChevronSize), rect.center().y() + 0.5};
+
+            QPainterPath chevron;
+            if(opened) {
+                chevron.moveTo(centre.x() - LibraryChevronSize, centre.y() - LibraryChevronSize * 0.5);
+                chevron.lineTo(centre.x() + LibraryChevronSize, centre.y() - LibraryChevronSize * 0.5);
+                chevron.lineTo(centre.x(), centre.y() + LibraryChevronSize);
+            }
+            else {
+                chevron.moveTo(centre.x() - LibraryChevronSize * 0.5, centre.y() - LibraryChevronSize);
+                chevron.lineTo(centre.x() + LibraryChevronSize * 0.75, centre.y());
+                chevron.lineTo(centre.x() - LibraryChevronSize * 0.5, centre.y() + LibraryChevronSize);
+            }
+            chevron.closeSubpath();
+
+            painter->fillPath(chevron, QColor{selected ? u"#F5F5F5"_s : u"#7D7D7D"_s});
+            left += 2 * LibraryChevronSize + 6;
+        }
+
+        painter->setFont(opt.font);
+
+        const QString count = index.data(LibraryCountRole).toString();
+        const int countWidth = count.isEmpty() ? 0 : opt.fontMetrics.horizontalAdvance(count) + LibraryChevronSize;
+        const QRect textRect{left, rect.top(), std::max(0, rect.right() - left - countWidth), rect.height()};
+
+        painter->setPen(QColor{selected ? u"#F5F5F5"_s : u"#D0D0D0"_s});
+        painter->drawText(textRect, Qt::AlignLeft | Qt::AlignVCenter,
+                          opt.fontMetrics.elidedText(index.data(Qt::DisplayRole).toString(), Qt::ElideRight,
+                                                     textRect.width()));
+
+        if(countWidth > 0) {
+            painter->setPen(QColor{u"#505050"_s});
+            painter->drawText(rect, Qt::AlignRight | Qt::AlignVCenter, count);
+        }
+
+        painter->restore();
+    }
+
+    [[nodiscard]] QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override
+    {
+        QSize size = QStyledItemDelegate::sizeHint(option, index);
+        size.setHeight(std::max(size.height(), option.fontMetrics.height() + 2 * LibraryRowPadding));
+        return size;
+    }
+};
 
 QStringList sortedKeys(const QHash<QString, int>& values)
 {
@@ -689,19 +777,25 @@ ClassicLibrarySidebar::ClassicLibrarySidebar(MusicLibrary* library, EditableLayo
     auto* heading = makeLabel(this, u"cdLibraryHeading"_s);
     heading->setText(tr("LIBRARY"));
 
+    // A plain list in the library tree's row format: no header, no branch lines and
+    // no decoration column, the rows themselves carry the chevron and the count.
     m_tree->setObjectName(u"cdLibraryTree"_s);
-    m_tree->setColumnCount(2);
+    m_tree->setColumnCount(1);
     m_tree->setHeaderHidden(true);
-    m_tree->setRootIsDecorated(true);
+    m_tree->setRootIsDecorated(false);
+    m_tree->setIndentation(16);
     m_tree->setUniformRowHeights(true);
+    m_tree->setItemDelegate(new ClassicLibraryItemDelegate{m_tree});
     m_tree->setSelectionMode(QAbstractItemView::SingleSelection);
     m_tree->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    m_tree->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_tree->setFrameShape(QFrame::NoFrame);
     m_tree->setTextElideMode(Qt::ElideRight);
+    m_tree->setExpandsOnDoubleClick(false);
 
     auto* root = new QVBoxLayout{this};
-    root->setContentsMargins(10, 10, 10, 10);
-    root->setSpacing(6);
+    root->setContentsMargins(12, 12, 12, 12);
+    root->setSpacing(10);
     root->addWidget(heading);
     root->addWidget(m_tree, 1);
 
@@ -732,6 +826,19 @@ QString ClassicLibrarySidebar::name() const
 QString ClassicLibrarySidebar::layoutName() const
 {
     return u"ClassicLibrarySidebar"_s;
+}
+
+void ClassicLibrarySidebar::paintEvent(QPaintEvent* /*event*/)
+{
+    QPainter painter{this};
+    painter.setRenderHint(QPainter::Antialiasing);
+
+    // The same rounded card as the playlist: 12 px corners with a hairline border,
+    // the contents inset so nothing paints over them.
+    QPainterPath path;
+    path.addRoundedRect(QRectF{rect()}.adjusted(0.5, 0.5, -0.5, -0.5), CoverArtRadius, CoverArtRadius);
+    painter.fillPath(path, QColor{QString::fromLatin1(CardBackground)});
+    painter.strokePath(path, QColor(u"#292929"_s));
 }
 
 void ClassicLibrarySidebar::scheduleRebuild()
@@ -772,8 +879,7 @@ void ClassicLibrarySidebar::rebuild()
                                const QString& query, bool leaf) {
         auto* item = parent ? new QTreeWidgetItem{parent} : new QTreeWidgetItem{m_tree};
         item->setText(0, text);
-        item->setText(1, count);
-        item->setTextAlignment(1, Qt::AlignRight | Qt::AlignVCenter);
+        item->setData(0, LibraryCountRole, count);
         item->setData(0, Qt::UserRole, query);
         item->setData(0, Qt::UserRole + 1, leaf);
         return item;
