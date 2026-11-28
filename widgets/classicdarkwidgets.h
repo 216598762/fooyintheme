@@ -21,6 +21,7 @@ class QTreeWidget;
 class QTreeWidgetItem;
 
 namespace Fooyin {
+class ClassicCoverArt;
 class CoverProvider;
 class EditableLayout;
 class MusicLibrary;
@@ -49,7 +50,7 @@ private:
 
     PlayerController* m_player;
     CoverProvider* m_cover;
-    QLabel* m_artwork;
+    ClassicCoverArt* m_artwork;
     QLabel* m_title;
     QLabel* m_subtitle;
     QLabel* m_formatValue;

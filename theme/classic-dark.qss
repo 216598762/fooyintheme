@@ -376,15 +376,11 @@ QProgressBar::chunk {
     min-width: 260px;
 }
 
-#cdArtwork,
+/* The rail cover is painted rounded, at whatever width the panel gives it, so
+   the label itself stays transparent and the card's own margin is the gap. */
 #cdArtworkLarge {
-    background-color: #202020;
-    border: 1px solid #292929;
-    border-radius: 8px;
-}
-
-#cdArtworkLarge {
-    border-radius: 10px;
+    background: transparent;
+    border: none;
 }
 
 #cdCardTitle {

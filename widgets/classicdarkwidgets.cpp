@@ -14,7 +14,6 @@
 
 #include <QFrame>
 #include <QGridLayout>
-#include <QHBoxLayout>
 #include <QLabel>
 #include <QPainter>
 #include <QPainterPath>
@@ -31,18 +30,14 @@ using namespace Qt::StringLiterals;
 namespace Fooyin {
 namespace {
 constexpr int NowPlayingArtSize = 56;
-constexpr int SelectionArtSize  = 96;
+constexpr int CoverArtRadius    = 12;
+constexpr int CoverArtMinSize   = 64;
 
 QLabel* makeLabel(QWidget* parent, const QString& objectName)
 {
     auto* label = new QLabel{parent};
     label->setObjectName(objectName);
     return label;
-}
-
-void applyCover(QLabel* label, const QPixmap& pixmap, int size, int radius)
-{
-    label->setPixmap(classicRoundedCover(pixmap, size, radius, label->devicePixelRatioF()));
 }
 
 //: Values passed to fooyin's query language are quoted the way its own query
@@ -96,22 +91,65 @@ QPixmap classicRoundedCover(const QPixmap& source, int size, int radius, qreal d
     return result;
 }
 
+/* --------------------------------------------------------- cover art */
+
+class ClassicCoverArt : public QLabel
+{
+public:
+    explicit ClassicCoverArt(QWidget* parent = nullptr)
+        : QLabel{parent}
+    {
+        setObjectName(u"cdArtworkLarge"_s);
+        setAlignment(Qt::AlignCenter);
+
+        QSizePolicy policy{QSizePolicy::Ignored, QSizePolicy::Preferred};
+        policy.setHeightForWidth(true);
+        setSizePolicy(policy);
+
+        setMinimumSize(CoverArtMinSize, CoverArtMinSize);
+    }
+
+    void setCover(const QPixmap& cover)
+    {
+        m_cover = cover;
+        updatePixmap();
+    }
+
+    [[nodiscard]] bool hasHeightForWidth() const override { return true; }
+    [[nodiscard]] int heightForWidth(int width) const override { return width; }
+    [[nodiscard]] QSize sizeHint() const override { return QSize{220, 220}; }
+    [[nodiscard]] QSize minimumSizeHint() const override { return QSize{CoverArtMinSize, CoverArtMinSize}; }
+
+protected:
+    void resizeEvent(QResizeEvent* event) override
+    {
+        QLabel::resizeEvent(event);
+        updatePixmap();
+    }
+
+private:
+    void updatePixmap()
+    {
+        const int side = width() > 0 ? width() : 220;
+        QLabel::setPixmap(classicRoundedCover(m_cover, side, CoverArtRadius, devicePixelRatioF()));
+    }
+
+    QPixmap m_cover;
+};
+
 /* ------------------------------------------------------ now playing card */
 
 ClassicNowPlayingCard::ClassicNowPlayingCard(PlayerController* player, CoverProvider* cover, QWidget* parent)
     : FyWidget{parent}
     , m_player{player}
     , m_cover{cover}
-    , m_artwork{makeLabel(this, u"cdArtworkLarge"_s)}
+    , m_artwork{new ClassicCoverArt{this}}
     , m_title{makeLabel(this, u"cdCardTitle"_s)}
     , m_subtitle{makeLabel(this, u"cdCardSubtitle"_s)}
     , m_formatValue{makeLabel(this, u"cdCardValue"_s)}
     , m_playsValue{makeLabel(this, u"cdCardValue"_s)}
 {
     setObjectName(u"classicNowPlayingCard"_s);
-
-    m_artwork->setFixedSize(SelectionArtSize, SelectionArtSize);
-    m_artwork->setAlignment(Qt::AlignCenter);
 
     m_title->setTextInteractionFlags(Qt::TextSelectableByMouse);
     m_title->setWordWrap(true);
@@ -120,19 +158,6 @@ ClassicNowPlayingCard::ClassicNowPlayingCard(PlayerController* player, CoverProv
 
     m_formatValue->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     m_playsValue->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-
-    auto* head = new QHBoxLayout;
-    head->setContentsMargins(0, 0, 0, 0);
-    head->setSpacing(12);
-    head->addWidget(m_artwork);
-
-    auto* headText = new QVBoxLayout;
-    headText->setContentsMargins(0, 0, 0, 0);
-    headText->setSpacing(2);
-    headText->addWidget(m_title);
-    headText->addWidget(m_subtitle);
-    headText->addStretch();
-    head->addLayout(headText, 1);
 
     auto* separator = new QFrame{this};
     separator->setObjectName(u"cdSeparator"_s);
@@ -155,9 +180,11 @@ ClassicNowPlayingCard::ClassicNowPlayingCard(PlayerController* player, CoverProv
     rows->setColumnStretch(1, 1);
 
     auto* root = new QVBoxLayout{this};
-    root->setContentsMargins(14, 14, 14, 14);
+    root->setContentsMargins(12, 12, 12, 12);
     root->setSpacing(10);
-    root->addLayout(head);
+    root->addWidget(m_artwork);
+    root->addWidget(m_title);
+    root->addWidget(m_subtitle);
     root->addWidget(separator);
     root->addLayout(rows);
     root->addStretch();
@@ -229,8 +256,8 @@ void ClassicNowPlayingCard::updateCover(const Track& track)
         return;
     }
 
-    applyCover(m_artwork, m_cover->trackCoverThumbnail(track, QSize{SelectionArtSize, SelectionArtSize}),
-               SelectionArtSize, 10);
+    const int side = m_artwork->width() > 0 ? m_artwork->width() : 512;
+    m_artwork->setCover(m_cover->trackCoverThumbnail(track, QSize{side, side}));
 }
 
 /* --------------------------------------------------- library sidebar */
