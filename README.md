@@ -164,7 +164,7 @@ The mockup's panels are added as real widgets rather than faked with styling:
 
 | Widget | Layout name | Shows |
 | --- | --- | --- |
-| Playlist | `ClassicPlaylist` | Rounded card with a search field on top and fooyin's playlist view below it: plain rows on the card's black, no banding, a selection highlight in the same blue fooyin tints the playing row with, and a scrollbar that only appears while the list is scrolled |
+| Playlist | `ClassicPlaylist` | Rounded card with a search field on top and fooyin's playlist view below it: plain rows on the card's black, no banding, a rounded selection chip in the same blue fooyin tints the playing row with, and a scrollbar that only appears while the list is scrolled |
 | Library Sidebar | `ClassicLibrarySidebar` | The playlist's rounded card with a `LIBRARY` heading, then fooyin's own library tree as a plain list: header and grouping selector off, so rows, branch arrows, cover thumbnails and double-click playback behave exactly as in the full library tree |
 | Now Playing Card | `ClassicNowPlayingCard` | A square rounded cover that fills the panel width, inset by the card's margin, then title, artist · album and the playing track's metadata / location / general values under small muted headings |
 
@@ -213,7 +213,13 @@ The sidebar lists no categories of its own. It hosts fooyin's `LibraryTree` with
 the header row and the grouping selector switched off, so the rows, branch
 arrows, cover thumbnails, context menu and double-click playback are the library
 tree's own. The card paints the panel, and the tree's viewport is given the
-card's black so the list does not sit on a differently coloured rectangle.
+card's black so the list does not sit on a differently coloured rectangle;
+fooyin pushes the resolved style's palette onto the view when it loads, so the
+widget re-applies that colour after it.
+
+The playlist gets the same treatment: its view paints its viewport and its rows
+from the palette, so the card's black is re-applied there too, and a small style
+proxy rounds the highlight of the selected and playing rows into a chip.
 
 `Recently Added` is deliberately not one of the rows: fooyin's query language
 has date comparisons, but there is no track accessor for an added timestamp that

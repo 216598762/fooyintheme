@@ -22,7 +22,9 @@ class QJsonObject;
 class QLabel;
 class QLineEdit;
 class QPaintEvent;
+class QPalette;
 class QScrollBar;
+class QStyle;
 class QTimer;
 
 namespace Fooyin {
@@ -34,6 +36,7 @@ class CoverProvider;
 class CoverRepository;
 class GuiStyleProvider;
 class LibraryTreeController;
+class LibraryTreeView;
 class LibraryTreeWidget;
 class PlayerController;
 class PlaylistController;
@@ -111,6 +114,7 @@ private:
     QLineEdit* m_search;
     QTimer* m_scrollHideTimer;
     QVector<QScrollBar*> m_scrollbars;
+    QStyle* m_roundedStyle{nullptr};
     bool m_scrollbarsVisible{false};
     bool m_finalised{false};
 };
@@ -138,6 +142,9 @@ protected:
     void paintEvent(QPaintEvent* event) override;
 
 private:
+    void applyTreePalette(const QPalette& palette);
+
     LibraryTreeWidget* m_tree;
+    LibraryTreeView* m_view;
 };
 } // namespace Fooyin

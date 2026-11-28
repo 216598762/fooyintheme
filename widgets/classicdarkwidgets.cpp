@@ -10,6 +10,8 @@
 #include <core/player/playercontroller.h>
 #include <core/track.h>
 #include <gui/coverprovider.h>
+#include <gui/guisettings.h>
+#include <gui/guistyleprovider.h>
 #include <gui/guiutils.h>
 #include <gui/internalguisettings.h>
 #include "librarytree/librarytreeview.h"
@@ -30,10 +32,12 @@
 #include <QLocale>
 #include <QPainter>
 #include <QPainterPath>
+#include <QProxyStyle>
 #include <QResizeEvent>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QStringList>
+#include <QStyleOptionViewItem>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -54,12 +58,61 @@ constexpr auto CardBackground = "#171717"_L1;
 //: How long the playlist's scrollbar stays on screen after the last scroll.
 constexpr int ScrollbarHideDelay = 800;
 
+//: The highlighted row is a chip inside the row, the way every other selected
+//: row in the theme reads, rather than a band across the whole card.
+constexpr int HighlightRadius = 8;
+constexpr int HighlightInset  = 2;
+
 QLabel* makeLabel(QWidget* parent, const QString& objectName)
 {
     auto* label = new QLabel{parent};
     label->setObjectName(objectName);
     return label;
 }
+
+//: fooyin paints a highlighted row as a full-width band through the item view
+//: primitives; rounding it here keeps the theme's row look inside the playlist.
+class RoundedHighlightStyle : public QProxyStyle
+{
+public:
+    RoundedHighlightStyle()
+        : QProxyStyle{nullptr}
+    {
+    }
+
+    void drawPrimitive(PrimitiveElement element, const QStyleOption* option, QPainter* painter,
+                       const QWidget* widget) const override
+    {
+        if(element == PE_PanelItemViewRow || element == PE_PanelItemViewItem) {
+            if(const auto* opt = qstyleoption_cast<const QStyleOptionViewItem*>(option)) {
+                // The selection comes from the palette, the playing (and disabled)
+                // rows from a background brush; both are the same chip.
+                const bool selected = opt->state.testFlag(QStyle::State_Selected);
+                const bool tinted   = opt->backgroundBrush.style() != Qt::NoBrush;
+
+                if(selected || tinted) {
+                    const QColor colour = tinted ? opt->backgroundBrush.color()
+                                                 : opt->palette.color(QPalette::Highlight);
+
+                    if(colour.isValid() && colour.alpha() > 0) {
+                        const QRectF band = QRectF{opt->rect}.adjusted(HighlightInset, HighlightInset,
+                                                                       -HighlightInset, -HighlightInset);
+
+                        painter->save();
+                        painter->setRenderHint(QPainter::Antialiasing);
+                        painter->setPen(Qt::NoPen);
+                        painter->setBrush(colour);
+                        painter->drawRoundedRect(band, HighlightRadius, HighlightRadius);
+                        painter->restore();
+                        return;
+                    }
+                }
+            }
+        }
+
+        QProxyStyle::drawPrimitive(element, option, painter, widget);
+    }
+};
 
 //: A playlist scrollbar is invisible until the list is actually scrolled, but keeps
 //: its lane so the rows never shift sideways when the handle comes back.
@@ -485,6 +538,13 @@ ClassicPlaylist::ClassicPlaylist(ActionManager* actionManager, PlaylistInteracto
     QObject::connect(m_scrollHideTimer, &QTimer::timeout, this, &ClassicPlaylist::hideScrollbars);
 
     applyCardAppearance();
+
+    // fooyin pushes the resolved style's palette onto the view again whenever the
+    // theme or the row colours change, which puts the rows back on the window
+    // black; the card's palette is restored after it has done so.
+    if(styleProvider) {
+        styleProvider->subscribe(this, [this](const ResolvedAppStyle&) { applyCardAppearance(); }, false);
+    }
 }
 
 QString ClassicPlaylist::name() const
@@ -552,23 +612,10 @@ void ClassicPlaylist::applyCardAppearance()
         selection = Gui::defaultPlayingRowColour();
     }
 
-    // A style sheet set on the view outranks the theme's, which paints every view
-    // with the window background and the accent selection; here the rows take the
-    // card's black and the selection the playing row's blue.
-    const QString selectionCss = u"rgba(%1, %2, %3, %4)"_s.arg(selection.red())
-                                     .arg(selection.green())
-                                     .arg(selection.blue())
-                                     .arg(selection.alphaF(), 0, 'f', 3);
-
-    view->setStyleSheet(uR"(
-        #PlaylistView {
-            background-color: %1;
-            alternate-background-color: %1;
-            selection-background-color: %2;
-            selection-color: #F5F5F5;
-        }
-    )"_s.arg(QString::fromLatin1(CardBackground), selectionCss));
-
+    // The view paints itself, and every row, from the palette: the card's black so
+    // the rows blend into the panel, and the playing row's blue for the selection.
+    // A style sheet cannot do this, because the view fills its viewport with the
+    // palette base itself after the style sheet has drawn the background.
     const QColor card{QString::fromLatin1(CardBackground)};
 
     QPalette palette = view->palette();
@@ -576,8 +623,19 @@ void ClassicPlaylist::applyCardAppearance()
     palette.setColor(QPalette::AlternateBase, card);
     palette.setColor(QPalette::Highlight, selection);
     palette.setColor(QPalette::Inactive, QPalette::Highlight, selection);
+    palette.setColor(QPalette::HighlightedText, QColor(u"#F5F5F5"_s));
+    palette.setColor(QPalette::Inactive, QPalette::HighlightedText, QColor(u"#F5F5F5"_s));
     view->setPalette(palette);
     view->viewport()->setPalette(palette);
+
+    // The theme's own stylesheet owns the view's style, so the row rounding is a
+    // proxy over whatever style the view ends up with.
+    if(view->style() != m_roundedStyle) {
+        auto* style = new RoundedHighlightStyle;
+        style->setParent(view);
+        view->setStyle(style);
+        m_roundedStyle = style;
+    }
 
     if(auto* header = view->header()) {
         QPalette headerPalette = header->palette();
@@ -665,6 +723,7 @@ ClassicLibrarySidebar::ClassicLibrarySidebar(ActionManager* actionManager, Playl
     : FyWidget{parent}
     , m_tree{new LibraryTreeWidget{actionManager, playlistController, selection, controller, core, coverRepository,
                                    styleProvider, this}}
+    , m_view{nullptr}
 {
     setObjectName(u"classicLibrarySidebar"_s);
     m_tree->setObjectName(u"cdLibraryTree"_s);
@@ -676,17 +735,14 @@ ClassicLibrarySidebar::ClassicLibrarySidebar(ActionManager* actionManager, Playl
     config.showControls                  = false;
     m_tree->applyConfig(config);
 
-    // The tree paints its viewport with the palette's base, which the theme sets to
-    // the window black; the card is a shade lighter, so the view takes the card's.
-    if(auto* view = m_tree->findChild<LibraryTreeView*>()) {
-        const QColor card{QString::fromLatin1(CardBackground)};
+    m_view = m_tree->findChild<LibraryTreeView*>();
+    applyTreePalette(m_view ? m_view->palette() : QPalette{});
 
-        QPalette palette = view->palette();
-        palette.setColor(QPalette::Base, card);
-        palette.setColor(QPalette::AlternateBase, card);
-        view->setPalette(palette);
-        view->viewport()->setPalette(palette);
-        view->setViewPalette(palette);
+    // The tree subscribes to the resolved style itself and puts the window black
+    // back on the view; this runs after it and restores the card's colour, so the
+    // listed tracks sit on the same black as the panel.
+    if(styleProvider) {
+        styleProvider->subscribe(this, [this](const ResolvedAppStyle& style) { applyTreePalette(style.palette); });
     }
 
     auto* heading = makeLabel(this, u"cdLibraryHeading"_s);
@@ -707,6 +763,21 @@ QString ClassicLibrarySidebar::name() const
 QString ClassicLibrarySidebar::layoutName() const
 {
     return u"ClassicLibrarySidebar"_s;
+}
+
+void ClassicLibrarySidebar::applyTreePalette(const QPalette& palette)
+{
+    if(!m_view) {
+        return;
+    }
+
+    // The list is the card's black, not the window's, so it blends into the panel.
+    QPalette treePalette{palette};
+    const QColor card{QString::fromLatin1(CardBackground)};
+    treePalette.setColor(QPalette::Base, card);
+    treePalette.setColor(QPalette::AlternateBase, card);
+
+    m_view->setViewPalette(treePalette);
 }
 
 void ClassicLibrarySidebar::paintEvent(QPaintEvent* /*event*/)
