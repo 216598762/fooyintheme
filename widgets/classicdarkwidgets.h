@@ -17,6 +17,7 @@
 #include <QString>
 #include <QVector>
 
+class QJsonObject;
 class QLabel;
 class QLineEdit;
 class QPaintEvent;
@@ -89,6 +90,10 @@ public:
 
     [[nodiscard]] QString name() const override;
     [[nodiscard]] QString layoutName() const override;
+    void saveLayoutData(QJsonObject& layout) override;
+    void loadLayoutData(const QJsonObject& layout) override;
+    //! Forwards to the embedded playlist, which loads the current playlist here.
+    void finalise() override;
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -96,6 +101,7 @@ protected:
 private:
     PlaylistWidget* m_playlist;
     QLineEdit* m_search;
+    bool m_finalised{false};
 };
 
 /*!

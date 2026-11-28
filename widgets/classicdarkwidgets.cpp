@@ -476,6 +476,37 @@ QString ClassicPlaylist::layoutName() const
     return u"ClassicPlaylist"_s;
 }
 
+void ClassicPlaylist::saveLayoutData(QJsonObject& layout)
+{
+    if(m_playlist) {
+        m_playlist->saveLayoutData(layout);
+    }
+}
+
+void ClassicPlaylist::loadLayoutData(const QJsonObject& layout)
+{
+    if(m_playlist) {
+        m_playlist->loadLayoutData(layout);
+        // A saved layout carries the playlist's own settings; the card never bands.
+        m_playlist->setAlternatingRowColors(false);
+    }
+}
+
+void ClassicPlaylist::finalise()
+{
+    // The layout system finalises each widget it creates; the embedded playlist
+    // is not part of the layout tree, so it would otherwise never connect to the
+    // playlist controller and would sit on its "Loading playlist…" text forever.
+    if(m_finalised) {
+        return;
+    }
+    m_finalised = true;
+
+    if(m_playlist) {
+        m_playlist->finalise();
+    }
+}
+
 void ClassicPlaylist::paintEvent(QPaintEvent* /*event*/)
 {
     QPainter painter{this};
