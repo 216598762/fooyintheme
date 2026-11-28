@@ -11,7 +11,7 @@ automatically — no theme import, no layout picking, no manual styling.
 | Piece | File | What it does |
 | --- | --- | --- |
 | Palette | `theme/classic-dark.fyt` | All 25 `QPalette` roles mapped onto the scheme's 16 slots, plus a `default` font entry. Valid `fooyin-theme` v1 file, importable by hand too. |
-| Stylesheet | `theme/classic-dark.qss` | 58 rules of modern chrome — rounded inputs and buttons, pill badge tool buttons, thin scrollbars, 1 px accent splitters, rounded item-view rows, header sections, tabs, sliders. Applied through Qt's own `-stylesheet`. |
+| Stylesheet | `theme/classic-dark.qss` | 58 rules of modern chrome — rounded inputs and buttons, pill badge tool buttons, thin scrollbars, 1 px accent splitters, rounded item-view rows, header sections, tabs, sliders. Applied at startup from `FOOYIN_STYLESHEET`. |
 | Layout | `layout/classic-dark.fyl` | Your exported layout: library tree, search bar, playlist, selection info, lyrics, artwork panel and the whole transport strip. |
 | Patch | `nix/patches/default-theme.patch` | Makes the theme the **default** `Theme/CustomTheme`, so a fresh profile starts on it. |
 | Flake | `flake.nix`, `nix/*.nix` | Builds fooyin with the patch, ships both theme files and the layout, and seeds the layout on first launch. |
@@ -80,10 +80,15 @@ The flake has no committed `flake.lock`; the first build resolves
    `GuiApplication::applyTheme()` reads. Fresh profiles get the palette with no
    import step. Choosing another theme in Preferences stores a value that wins,
    so this is a default, not a lock.
-2. **Chrome** — the launcher runs `fooyin -stylesheet …/classic-dark.qss` with
-   `QT_STYLE_OVERRIDE=fusion`. Qt's `QApplication` handles `-stylesheet`
-   itself, so no fooyin change is needed for it, and Fusion is the style that
-   honours custom palettes.
+2. **Chrome** — the launcher exports `FOOYIN_STYLESHEET=…/classic-dark.qss`
+   and `QT_STYLE_OVERRIDE=fusion`, then execs `fooyin`. A few added lines in
+   `src/app/main.cpp` read that variable and call
+   `QApplication::setStyleSheet()` before the first widget exists. It cannot be
+   passed as `-stylesheet <file>`: fooyin parses argv with `getopt_long`
+   before `QApplication` is constructed, so that argument is read as the short
+   option bundle `-s -t …` and the launch aborts with *Only one player option
+   can be used at a time.* Fusion is the widget style that honours custom
+   palettes.
 3. **Layout** — `nix/launch.sh` copies `classic-dark.fyl` into
    `~/.config/fooyin/layouts/` (fooyin scans that directory) and writes
    `Interface/ActiveLayout=Classic Dark` into `fooyin.state`, but only when no
@@ -125,7 +130,12 @@ state blob is identical.
 
 - The patch targets **fooyin 0.15.1**, the version nixpkgs ships today
   (`pkgs/by-name/fo/fooyin/package.nix`). If nixpkgs bumps fooyin, the patch may
-  need a refresh — it touches one statement and adds one helper.
+  need a refresh — it adds one helper and one default-value change in
+  `src/gui/internalguisettings.cpp`, plus an environment-variable stylesheet
+  block in `src/app/main.cpp`.
+- If launching fails with *Only one player option can be used at a time.*, the
+  build predates the `FOOYIN_STYLESHEET` change (or `-stylesheet` was passed by
+  hand) — rebuild the flake.
 - Importing `theme/classic-dark.fyt` manually still works if you use a
   distro package instead of the flake.
 - `index.html`, `css/` and `js/` are the coded mockup this theme was designed

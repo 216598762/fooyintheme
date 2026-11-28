@@ -26,4 +26,12 @@ if ! grep -qs '^ActiveLayout=' "$state_file"; then
   fi
 fi
 
-exec "@fooyinBin@" -stylesheet "@qss@" "$@"
+# The stylesheet cannot be passed as "-stylesheet <file>": fooyin parses argv
+# with getopt_long before QApplication exists, which turns that into the short
+# option bundle -s -t ... and aborts with "Only one player option can be used
+# at a time." The patch reads the path from the environment instead.
+export FOOYIN_STYLESHEET="${FOOYIN_STYLESHEET:-@qss@}"
+# Fusion is the widget style that honours a custom palette.
+export QT_STYLE_OVERRIDE="${QT_STYLE_OVERRIDE:-fusion}"
+
+exec "@fooyinBin@" "$@"

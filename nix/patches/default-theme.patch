@@ -94,3 +94,36 @@ index 892e615..9040ff9 100644
      m_settings->createSetting<ShowSplitterHandles>(false, u"Interface/SplitterHandles"_s);
      m_settings->createSetting<LockSplitterHandles>(false, u"Interface/LockSplitterHandles"_s);
      m_settings->createSetting<SplitterHandleSize>(-1, u"Interface/SplitterHandleSize"_s);
+diff --git a/src/app/main.cpp b/src/app/main.cpp
+--- a/src/app/main.cpp
++++ b/src/app/main.cpp
+@@ -33,6 +33,7 @@
+ #include <kdsingleapplication.h>
+ 
+ #include <QApplication>
++#include <QFile>
+ #include <QLoggingCategory>
+ 
+ #include <QSurfaceFormat>
+@@ -284,6 +285,21 @@
+     }
+ 
+     const QApplication app{argc, argv};
++    // A stylesheet supplied by a theme package, applied before any widget is
++    // created. Qt's own -stylesheet option cannot be used here: fooyin parses
++    // argv with getopt first, which reads -stylesheet as -s -t ... and rejects
++    // it as two player options.
++    if(const QString sheetPath = qEnvironmentVariable("FOOYIN_STYLESHEET"); !sheetPath.isEmpty()) {
++        QFile sheetFile{sheetPath};
++        if(sheetFile.open(QIODevice::ReadOnly)) {
++            qApp->setStyleSheet(QString::fromUtf8(sheetFile.readAll()));
++        }
++        else {
++            QLoggingCategory log{"fy.app"};
++            qCWarning(log) << "Unable to read stylesheet" << sheetPath;
++        }
++    }
++
+     Fooyin::MessageHandler::install();
+ 
+     KDSingleApplication instance{QCoreApplication::applicationName(),
