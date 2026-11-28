@@ -366,3 +366,52 @@ QProgressBar::chunk {
     background-color: #6A9FB5;
     border-radius: 4px;
 }
+
+/* ---- Classic Dark widgets ----------------------------------------
+   ClassicNowPlaying and ClassicSelectionCard are the two widgets the
+   theme adds to fooyin (see widgets/). They are styled by object name
+   so their look lives here with the rest of the theme.            */
+
+#classicNowPlaying {
+    min-width: 210px;
+    max-width: 300px;
+}
+
+#cdArtwork,
+#cdArtworkLarge {
+    background-color: #202020;
+    border: 1px solid #292929;
+    border-radius: 8px;
+}
+
+#cdArtworkLarge {
+    border-radius: 10px;
+}
+
+#cdTitle,
+#cdCardTitle {
+    color: #F5F5F5;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#cdSubtitle,
+#cdCardSubtitle {
+    color: #B0B0B0;
+    font-size: 11px;
+}
+
+#cdSeparator {
+    background-color: #292929;
+    border: none;
+}
+
+#cdCardLabel {
+    color: #505050;
+    font-size: 11px;
+}
+
+#cdCardValue {
+    color: #D0D0D0;
+    font-size: 11px;
+}

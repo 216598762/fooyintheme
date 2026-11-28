@@ -137,15 +137,7 @@
                                                             }
                                                         },
                                                         {
-                                                            "SelectionInfo": {
-                                                                "AlternatingRows": true,
-                                                                "Options": 87,
-                                                                "ShowHeader": true,
-                                                                "ShowHorizontalScrollbar": false,
-                                                                "ShowVerticalScrollbar": true,
-                                                                "State": "AAAA/wAAAAAAAAABAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAnMAAAACAAAAAAAAAAAAAAAAAAAAAGT/////AAAAhAAAAAAAAAACAAAAZAAAAAEAAAAAAAACDwAAAAEAAAACAAAD6AAAAAAAAAAAAAAAAAAAAAAAAAAAAQ==",
-                                                                "TrackPreference": 0
-                                                            }
+                                                            "ClassicSelectionCard": {}
                                                         }
                                                     ]
                                                 }
@@ -218,8 +210,10 @@
                                 false,
                                 false
                             ],
-                            "State": "AAAA/wAAAAEAAAAEAAAAggAABoIAAAA+AAAAZwD/////AQAAAAEA",
                             "Widgets": [
+                                {
+                                    "ClassicNowPlaying": {}
+                                },
                                 {
                                     "PlayerControls": {
                                         "ShowNext": true,
@@ -237,6 +231,9 @@
                                         "ShowPlayedThreshold": false,
                                         "ShowRemainingTime": false
                                     }
+                                },
+                                {
+                                    "LoveControl": {}
                                 },
                                 {
                                     "PlaylistControls": {}

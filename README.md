@@ -18,6 +18,7 @@ cannot.
 | Stylesheet | `theme/classic-dark.qss` | 58 rules of modern chrome — rounded inputs and buttons, pill badge tool buttons, thin scrollbars, 1 px accent splitters, rounded item-view rows, header sections, tabs, sliders. Applied at startup from `FOOYIN_STYLESHEET`. |
 | Layout | `layout/classic-dark.fyl` | Your exported layout, with the playlist columns reordered to the mockup's Track, Title, Artist, Album, Duration: library tree, search bar, playlist, selection info, lyrics, artwork panel and the whole transport strip. |
 | Patch | `nix/patches/default-theme.patch` | Makes the theme the **default** `Theme/CustomTheme`, so a fresh profile starts on it. |
+| Widgets | `widgets/classicdarkwidgets.{h,cpp}` | Two real `FyWidget` subclasses the theme adds to fooyin — `ClassicNowPlaying` and `ClassicSelectionCard` — compiled in by `nix/patches/classic-dark-widgets.patch` and referenced from the layout. |
 | Flake | `flake.nix`, `nix/*.nix` | Builds fooyin with the patch, ships both theme files and the layout, and seeds the layout on first launch. |
 
 ## Palette
@@ -93,7 +94,10 @@ run `nix flake update` to move it.
    option bundle `-s -t …` and the launch aborts with *Only one player option
    can be used at a time.* Fusion is the widget style that honours custom
    palettes.
-3. **Layout** — `nix/launch.sh` copies `classic-dark.fyl` into
+3. **Widgets** — `nix/patches/classic-dark-widgets.patch` compiles the two
+   custom widgets into the player and registers them, which is what lets the
+   layout name them. See [Custom widgets](#custom-widgets).
+4. **Layout** — `nix/launch.sh` copies `classic-dark.fyl` into
    `~/.config/fooyin/layouts/` (fooyin scans that directory) and writes
    `Interface/ActiveLayout=Classic Dark` into
    `~/.local/state/fooyin/fooyin.state`. That happens **once**: the launcher
@@ -148,6 +152,49 @@ lyrics beside artwork, transport strip along the bottom), the playlist columns,
 the Base16 palette in every widget, and the chrome — menus, inputs, scrollbars,
 headers, tabs, sliders, item rows — from `classic-dark.qss`.
 
+## Custom widgets
+
+Two panels the mockup has, and fooyin does not, are added as real widgets
+rather than faked with styling:
+
+| Widget | Layout name | Shows |
+| --- | --- | --- |
+| Now Playing Card | `ClassicNowPlaying` | 56 px rounded cover, title, artist · album — the mockup's transport-bar block |
+| Selection Card | `ClassicSelectionCard` | 96 px rounded cover, title, artist · album, then `Format` and `Plays` rows — the mockup's rail card |
+
+Both are in `widgets/classicdarkwidgets.{h,cpp}` as ordinary `FyWidget`
+subclasses. `nix/patches/classic-dark-widgets.patch` copies them into
+`src/gui/classicdark/`, adds the source to `src/gui/CMakeLists.txt`, and
+registers them next to the built-in widgets in `Widgets::registerWidgets()`:
+
+```cpp
+provider->registerWidget(u"ClassicNowPlaying"_s, …, tr("Now Playing Card"));
+provider->registerWidget(u"ClassicSelectionCard"_s, …, tr("Selection Card"));
+```
+
+That registration is what makes the layout able to call them: the widget
+provider creates widgets by layout name, they appear under **Layout → Add
+widget**, and a `.fyl` refers to them by that name. `layout/classic-dark.fyl`
+does exactly that:
+
+- `ClassicSelectionCard` takes the place of `SelectionInfo` in the right-hand
+  column.
+- `ClassicNowPlaying` is the first child of the transport splitter, followed by
+  `PlayerControls`, `SeekBar`, `LoveControl` (fooyin's own heart button),
+  `PlaylistControls` and `VolumeControls`. The transport splitter's saved sizes
+  were dropped, since they described four sections rather than six.
+
+They read fooyin's models rather than copies: the card follows
+`TrackSelectionController::displayTrack()`, the transport block follows
+`PlayerController::currentTrack()`, and artwork comes from `CoverProvider`
+(including the `coverAdded` signal, so late-loading covers appear). Everything
+visual is in `theme/classic-dark.qss` under their object names
+(`#classicNowPlaying`, `#cdArtwork`, `#cdCardTitle`, `#cdCardValue`, …), so a
+colour or font change there restyles them.
+
+Adding a widget of your own is the same three steps: a unique `layoutName()`, a
+`provider->registerWidget()` call, and the name in a `.fyl`.
+
 ## `layout.fyl` vs `classic-dark.fyl`
 
 `layout.fyl` is the untouched export, kept for reference. `layout/classic-dark.fyl`
@@ -163,7 +210,9 @@ state blob is identical.
   (`pkgs/by-name/fo/fooyin/package.nix`). If nixpkgs bumps fooyin, the patch may
   need a refresh — it adds one helper and one default-value change in
   `src/gui/internalguisettings.cpp`, plus an environment-variable stylesheet
-  block in `src/app/main.cpp`.
+  block in `src/app/main.cpp`. `classic-dark-widgets.patch` is the smaller risk
+  of the two: it adds `src/gui/classicdark/` wholesale and only touches one
+  include line, one CMake source line and two registrations.
 - If launching fails with *Only one player option can be used at a time.*, the
   build predates the `FOOYIN_STYLESHEET` change (or `-stylesheet` was passed by
   hand) — rebuild the flake.

@@ -9,7 +9,11 @@
 # profile starts on the Base16 palette without importing anything.
 let
   patched = fooyin.overrideAttrs (previous: {
-    patches = (previous.patches or [ ]) ++ [ ./patches/default-theme.patch ];
+    patches = (previous.patches or [ ])
+      ++ [
+        ./patches/default-theme.patch
+        ./patches/classic-dark-widgets.patch
+      ];
   });
 
   launcher = replaceVars ./launch.sh {
