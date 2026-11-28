@@ -26,52 +26,7 @@
                             "State": "AAAA/wAAAAEAAAACAAACKAAACbAA/////wEAAAABAA==",
                             "Widgets": [
                                 {
-                                    "LibraryTree": {
-                                        "AlternatingRows": false,
-                                        "Animated": true,
-                                        "ArtworkCornerRadius": 0,
-                                        "AutoExpandSearchResultLimit": 10,
-                                        "AutoSwitch": false,
-                                        "Background": {
-                                            "BackgroundBlur": 0,
-                                            "BackgroundCoverType": 0,
-                                            "BackgroundCustomImage": "",
-                                            "BackgroundFadeDuration": 0,
-                                            "BackgroundImageMode": 0,
-                                            "BackgroundMaxSize": 0,
-                                            "BackgroundOpacity": 40,
-                                            "BackgroundPosition": 4,
-                                            "BackgroundScaling": 0,
-                                            "BackgroundTrackPreference": 0
-                                        },
-                                        "ControlsPosition": 1,
-                                        "DoubleClickAction": 5,
-                                        "ExpandOnSingleClick": false,
-                                        "Grouping": 0,
-                                        "ID": "476b9032b67d4593b0adbf63ebd17e80",
-                                        "IconHeight": 36,
-                                        "IconWidth": 36,
-                                        "KeepAlive": true,
-                                        "MiddleClickAction": 0,
-                                        "PlayingRowColour": "",
-                                        "PlayingRowFont": "",
-                                        "PlaylistEnabled": false,
-                                        "PlaylistName": "Library Selection",
-                                        "RestoreState": true,
-                                        "RowHeight": 0,
-                                        "SearchBar": {
-                                            "AutoSearch": true,
-                                            "SearchMode": 0,
-                                            "ShowAll": false
-                                        },
-                                        "SendPlayback": true,
-                                        "ShowControls": false,
-                                        "ShowHeader": true,
-                                        "ShowScrollbar": true,
-                                        "ShowSummaryNode": true,
-                                        "State": "AAAAFHjaY2BgEEgs3fktc2bLx7dP9i1eepj/IQBY7gqX",
-                                        "SummaryNodeTitle": "All Music (%trackcount%)"
-                                    }
+                                    "ClassicLibrarySidebar": {}
                                 },
                                 {
                                     "SplitterVertical": {

@@ -12,10 +12,10 @@ index 938ee7a..41fad5c 100644
      widgets/editabletabbar.cpp
 diff --git a/src/gui/classicdark/classicdarkwidgets.cpp b/src/gui/classicdark/classicdarkwidgets.cpp
 new file mode 100644
-index 0000000..bc8ec2a
+index 0000000..c148030
 --- /dev/null
 +++ b/src/gui/classicdark/classicdarkwidgets.cpp
-@@ -0,0 +1,297 @@
+@@ -0,0 +1,481 @@
 +/*
 + * Classic Dark widgets for fooyin.
 + *
@@ -24,9 +24,11 @@ index 0000000..bc8ec2a
 +
 +#include "classicdarkwidgets.h"
 +
++#include <core/library/musiclibrary.h>
 +#include <core/player/playercontroller.h>
 +#include <core/track.h>
 +#include <gui/coverprovider.h>
++#include <gui/layout/editablelayout.h>
 +#include <gui/trackselectioncontroller.h>
 +
 +#include <QFrame>
@@ -36,7 +38,12 @@ index 0000000..bc8ec2a
 +#include <QPainter>
 +#include <QPainterPath>
 +#include <QStringList>
++#include <QTimer>
++#include <QTreeWidget>
++#include <QTreeWidgetItemIterator>
 +#include <QVBoxLayout>
++
++#include <algorithm>
 +
 +using namespace Qt::StringLiterals;
 +
@@ -55,6 +62,24 @@ index 0000000..bc8ec2a
 +void applyCover(QLabel* label, const QPixmap& pixmap, int size, int radius)
 +{
 +    label->setPixmap(classicRoundedCover(pixmap, size, radius, label->devicePixelRatioF()));
++}
++
++//: Values passed to fooyin's query language are quoted the way its own query
++//: builder quotes them.
++QString quotedValue(QString value)
++{
++    value.replace(uR"(\)"_s, uR"(\\)"_s);
++    value.replace(uR"(")"_s, uR"(\")"_s);
++    return uR"("%1")"_s.arg(value);
++}
++
++QStringList sortedKeys(const QHash<QString, int>& values)
++{
++    QStringList keys = values.keys();
++    std::sort(keys.begin(), keys.end(), [](const QString& first, const QString& second) {
++        return first.compare(second, Qt::CaseInsensitive) < 0;
++    });
++    return keys;
 +}
 +} // namespace
 +
@@ -312,13 +337,172 @@ index 0000000..bc8ec2a
 +    applyCover(m_artwork, m_cover->trackCoverThumbnail(track, QSize{SelectionArtSize, SelectionArtSize}),
 +               SelectionArtSize, 10);
 +}
++
++/* --------------------------------------------------- library sidebar */
++
++ClassicLibrarySidebar::ClassicLibrarySidebar(MusicLibrary* library, EditableLayout* layout, QWidget* parent)
++    : FyWidget{parent}
++    , m_library{library}
++    , m_layout{layout}
++    , m_tree{new QTreeWidget{this}}
++    , m_rebuildTimer{new QTimer{this}}
++{
++    setObjectName(u"classicLibrarySidebar"_s);
++
++    auto* heading = makeLabel(this, u"cdLibraryHeading"_s);
++    heading->setText(tr("LIBRARY"));
++
++    m_tree->setObjectName(u"cdLibraryTree"_s);
++    m_tree->setColumnCount(2);
++    m_tree->setHeaderHidden(true);
++    m_tree->setRootIsDecorated(true);
++    m_tree->setUniformRowHeights(true);
++    m_tree->setSelectionMode(QAbstractItemView::SingleSelection);
++    m_tree->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
++    m_tree->setFrameShape(QFrame::NoFrame);
++    m_tree->setTextElideMode(Qt::ElideRight);
++
++    auto* root = new QVBoxLayout{this};
++    root->setContentsMargins(10, 10, 10, 10);
++    root->setSpacing(6);
++    root->addWidget(heading);
++    root->addWidget(m_tree, 1);
++
++    QObject::connect(m_tree, &QTreeWidget::itemClicked, this, &ClassicLibrarySidebar::handleItemClicked);
++
++    m_rebuildTimer->setSingleShot(true);
++    m_rebuildTimer->setInterval(0);
++    QObject::connect(m_rebuildTimer, &QTimer::timeout, this, &ClassicLibrarySidebar::rebuild);
++
++    if(m_library) {
++        const auto schedule = [this]() { scheduleRebuild(); };
++        QObject::connect(m_library, &MusicLibrary::tracksLoaded, this, schedule);
++        QObject::connect(m_library, &MusicLibrary::tracksAdded, this, schedule);
++        QObject::connect(m_library, &MusicLibrary::tracksUpdated, this, schedule);
++        QObject::connect(m_library, &MusicLibrary::tracksDeleted, this, schedule);
++        QObject::connect(m_library, &MusicLibrary::tracksMetadataChanged, this, schedule);
++        QObject::connect(m_library, &MusicLibrary::visibleLibraryTracksChanged, this, schedule);
++    }
++
++    rebuild();
++}
++
++QString ClassicLibrarySidebar::name() const
++{
++    return tr("Library Sidebar");
++}
++
++QString ClassicLibrarySidebar::layoutName() const
++{
++    return u"ClassicLibrarySidebar"_s;
++}
++
++void ClassicLibrarySidebar::scheduleRebuild()
++{
++    m_rebuildTimer->start();
++}
++
++void ClassicLibrarySidebar::rebuild()
++{
++    const QString previous = m_tree->currentItem() ? m_tree->currentItem()->data(0, Qt::UserRole).toString()
++                                                  : QString{};
++
++    m_tree->clear();
++
++    const TrackList tracks = m_library ? m_library->libraryTracks() : TrackList{};
++
++    QHash<QString, int> artists;
++    QHash<QString, int> albums;
++    QHash<QString, int> genres;
++
++    for(const Track& track : tracks) {
++        for(const QString& artist : track.artists()) {
++            if(!artist.isEmpty()) {
++                ++artists[artist];
++            }
++        }
++        if(const QString album = track.album(); !album.isEmpty()) {
++            ++albums[album];
++        }
++        for(const QString& genre : track.genres()) {
++            if(!genre.isEmpty()) {
++                ++genres[genre];
++            }
++        }
++    }
++
++    const auto addRow = [this](QTreeWidgetItem* parent, const QString& text, const QString& count,
++                               const QString& query, bool leaf) {
++        auto* item = parent ? new QTreeWidgetItem{parent} : new QTreeWidgetItem{m_tree};
++        item->setText(0, text);
++        item->setText(1, count);
++        item->setTextAlignment(1, Qt::AlignRight | Qt::AlignVCenter);
++        item->setData(0, Qt::UserRole, query);
++        item->setData(0, Qt::UserRole + 1, leaf);
++        return item;
++    };
++
++    addRow(nullptr, tr("All Music"), QString::number(tracks.size()), QString{}, true);
++
++    const auto addCategory = [&](const QString& title, const QHash<QString, int>& values, const QString& field) {
++        auto* category = addRow(nullptr, title, QString::number(values.size()), QString{}, false);
++        for(const QString& value : sortedKeys(values)) {
++            addRow(category, value, QString::number(values.value(value)),
++                   field + u" IS "_s + quotedValue(value), true);
++        }
++        return category;
++    };
++
++    addCategory(tr("Artists"), artists, u"artist"_s);
++    addCategory(tr("Albums"), albums, u"album"_s);
++    addCategory(tr("Genres"), genres, u"genre"_s);
++
++    if(!previous.isEmpty()) {
++        for(QTreeWidgetItemIterator it{m_tree}; *it; ++it) {
++            if((*it)->data(0, Qt::UserRole).toString() == previous) {
++                m_tree->setCurrentItem(*it);
++                break;
++            }
++        }
++    }
++}
++
++void ClassicLibrarySidebar::handleItemClicked(QTreeWidgetItem* item, int /*column*/)
++{
++    if(!item) {
++        return;
++    }
++
++    if(!item->data(0, Qt::UserRole + 1).toBool()) {
++        item->setExpanded(!item->isExpanded());
++        return;
++    }
++
++    applyFilter(item->data(0, Qt::UserRole).toString());
++}
++
++void ClassicLibrarySidebar::applyFilter(const QString& query)
++{
++    if(!m_layout) {
++        return;
++    }
++
++    const SearchRequest request{query, EmptySearchMode::Clear};
++
++    const WidgetList widgets = m_layout->findWidgetsByFeatures(FyWidget::Search | FyWidget::ExclusiveSearch);
++    for(FyWidget* widget : widgets) {
++        if(widget && widget != this) {
++            widget->searchEvent(request);
++        }
++    }
++}
 +} // namespace Fooyin
 diff --git a/src/gui/classicdark/classicdarkwidgets.h b/src/gui/classicdark/classicdarkwidgets.h
 new file mode 100644
-index 0000000..3b39db7
+index 0000000..d21ef34
 --- /dev/null
 +++ b/src/gui/classicdark/classicdarkwidgets.h
-@@ -0,0 +1,84 @@
+@@ -0,0 +1,119 @@
 +/*
 + * Classic Dark widgets for fooyin.
 + *
@@ -337,9 +521,14 @@ index 0000000..3b39db7
 +#include <QPixmap>
 +
 +class QLabel;
++class QTimer;
++class QTreeWidget;
++class QTreeWidgetItem;
 +
 +namespace Fooyin {
 +class CoverProvider;
++class EditableLayout;
++class MusicLibrary;
 +class PlayerController;
 +class Track;
 +class TrackSelectionController;
@@ -400,11 +589,41 @@ index 0000000..3b39db7
 +    QLabel* m_playsValue;
 +};
 +
++/*!
++ * The mockup's library sidebar: All Music / Artists / Albums / Genres with
++ * counts down the right-hand side, each category expanding into its values.
++ * Clicking a value filters every searchable widget in the layout (the playlist)
++ * through its normal search handling; clicking All Music clears the filter.
++ *
++ * Layout name: ClassicLibrarySidebar
++ */
++class ClassicLibrarySidebar : public FyWidget
++{
++    Q_OBJECT
++
++public:
++    ClassicLibrarySidebar(MusicLibrary* library, EditableLayout* layout, QWidget* parent = nullptr);
++
++    [[nodiscard]] QString name() const override;
++    [[nodiscard]] QString layoutName() const override;
++
++private:
++    void rebuild();
++    void scheduleRebuild();
++    void handleItemClicked(QTreeWidgetItem* item, int column);
++    void applyFilter(const QString& query);
++
++    MusicLibrary* m_library;
++    EditableLayout* m_layout;
++    QTreeWidget* m_tree;
++    QTimer* m_rebuildTimer;
++};
++
 +/*! Draws @p source clipped to a rounded square of @p size logical pixels. */
 +QPixmap classicRoundedCover(const QPixmap& source, int size, int radius, qreal dpr = 1.0);
 +} // namespace Fooyin
 diff --git a/src/gui/widgets.cpp b/src/gui/widgets.cpp
-index 3660188..dea86d3 100644
+index 3660188..3e12d93 100644
 --- a/src/gui/widgets.cpp
 +++ b/src/gui/widgets.cpp
 @@ -22,6 +22,7 @@
@@ -415,7 +634,7 @@ index 3660188..dea86d3 100644
  #include "contextmenuids.h"
  #include "controls/commandbutton.h"
  #include "controls/dspchainselector.h"
-@@ -375,6 +376,16 @@ void Widgets::registerWidgets()
+@@ -375,6 +376,21 @@ void Widgets::registerWidgets()
          },
          tr("Selection Info"));
  
@@ -428,6 +647,11 @@ index 3660188..dea86d3 100644
 +        u"ClassicSelectionCard"_s,
 +        [this]() { return new ClassicSelectionCard(m_gui->trackSelection(), m_coverProvider, m_window); },
 +        tr("Selection Card"));
++
++    provider->registerWidget(
++        u"ClassicLibrarySidebar"_s,
++        [this]() { return new ClassicLibrarySidebar(m_core->library(), m_gui->editableLayout(), m_window); },
++        tr("Library Sidebar"));
 +
      provider->registerWidget(
          u"ArtworkPanel"_s,

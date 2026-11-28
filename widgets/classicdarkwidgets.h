@@ -16,9 +16,14 @@
 #include <QPixmap>
 
 class QLabel;
+class QTimer;
+class QTreeWidget;
+class QTreeWidgetItem;
 
 namespace Fooyin {
 class CoverProvider;
+class EditableLayout;
+class MusicLibrary;
 class PlayerController;
 class Track;
 class TrackSelectionController;
@@ -77,6 +82,36 @@ private:
     QLabel* m_subtitle;
     QLabel* m_formatValue;
     QLabel* m_playsValue;
+};
+
+/*!
+ * The mockup's library sidebar: All Music / Artists / Albums / Genres with
+ * counts down the right-hand side, each category expanding into its values.
+ * Clicking a value filters every searchable widget in the layout (the playlist)
+ * through its normal search handling; clicking All Music clears the filter.
+ *
+ * Layout name: ClassicLibrarySidebar
+ */
+class ClassicLibrarySidebar : public FyWidget
+{
+    Q_OBJECT
+
+public:
+    ClassicLibrarySidebar(MusicLibrary* library, EditableLayout* layout, QWidget* parent = nullptr);
+
+    [[nodiscard]] QString name() const override;
+    [[nodiscard]] QString layoutName() const override;
+
+private:
+    void rebuild();
+    void scheduleRebuild();
+    void handleItemClicked(QTreeWidgetItem* item, int column);
+    void applyFilter(const QString& query);
+
+    MusicLibrary* m_library;
+    EditableLayout* m_layout;
+    QTreeWidget* m_tree;
+    QTimer* m_rebuildTimer;
 };
 
 /*! Draws @p source clipped to a rounded square of @p size logical pixels. */

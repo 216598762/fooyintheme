@@ -18,7 +18,7 @@ cannot.
 | Stylesheet | `theme/classic-dark.qss` | 58 rules of modern chrome — rounded inputs and buttons, pill badge tool buttons, thin scrollbars, 1 px accent splitters, rounded item-view rows, header sections, tabs, sliders. Applied at startup from `FOOYIN_STYLESHEET`. |
 | Layout | `layout/classic-dark.fyl` | Your exported layout, with the playlist columns reordered to the mockup's Track, Title, Artist, Album, Duration: library tree, search bar, playlist, selection info, lyrics, artwork panel and the whole transport strip. |
 | Patch | `nix/patches/default-theme.patch` | Makes the theme the **default** `Theme/CustomTheme`, so a fresh profile starts on it. |
-| Widgets | `widgets/classicdarkwidgets.{h,cpp}` | Two real `FyWidget` subclasses the theme adds to fooyin — `ClassicNowPlaying` and `ClassicSelectionCard` — compiled in by `nix/patches/classic-dark-widgets.patch` and referenced from the layout. |
+| Widgets | `widgets/classicdarkwidgets.{h,cpp}` | Three real `FyWidget` subclasses the theme adds to fooyin — `ClassicLibrarySidebar`, `ClassicNowPlaying` and `ClassicSelectionCard` — compiled in by `nix/patches/classic-dark-widgets.patch` and referenced from the layout. |
 | Flake | `flake.nix`, `nix/*.nix` | Builds fooyin with the patch, ships both theme files and the layout, and seeds the layout on first launch. |
 
 ## Palette
@@ -94,7 +94,7 @@ run `nix flake update` to move it.
    option bundle `-s -t …` and the launch aborts with *Only one player option
    can be used at a time.* Fusion is the widget style that honours custom
    palettes.
-3. **Widgets** — `nix/patches/classic-dark-widgets.patch` compiles the two
+3. **Widgets** — `nix/patches/classic-dark-widgets.patch` compiles the three
    custom widgets into the player and registers them, which is what lets the
    layout name them. See [Custom widgets](#custom-widgets).
 4. **Layout** — `nix/launch.sh` copies `classic-dark.fyl` into
@@ -133,36 +133,35 @@ player bar 84   now playing · shuffle prev play next repeat + seek · love / vo
 ## Mockup vs. fooyin
 
 `index.html` (and `docs/layout.png`) is the design target. A fooyin layout file
-only says *which widget goes where*; the widgets themselves are fixed by the
-player, and most of them are plain Qt tables and trees. So the mockup is
-richer than anything a `.fyl` plus a stylesheet can produce, and parts of it
-have no counterpart at all:
+only says *which widget goes where*; the widgets themselves come from the
+player. Three of the mockup's panels have no built-in equivalent, so the theme
+adds them as real widgets — see [Custom widgets](#custom-widgets). What is left
+is styling:
 
-| In the mockup | In fooyin 0.15.1 |
+| In the mockup | How the theme provides it |
 | --- | --- |
-| Sidebar of library categories with counts (`All Music 1,284`) | `LibraryTree` — a tree of library → artist → album, no counts |
-| Card-style now-playing block above the transport bar | nothing; `PlayerControls` is a row of buttons |
-| Heart / “love” button | no love widget in 0.15.1 (a `Love` *column* exists) |
-| Uppercase `#  TITLE  ARTIST  ALBUM  TIME` headers | `QHeaderView` — the stylesheet can set colour, weight, padding, but not the text or its case |
-| Card-style selection panel with labels and values | `SelectionInfo` — a two-column Name/Value table |
-| Exact panel widths (296 / 320 px) | splitter sizes come from the exported layout's splitter state, so they are what the export recorded |
+| Sidebar of library categories with counts (`All Music 1,284`) | `ClassicLibrarySidebar` |
+| Card-style now-playing block above the transport bar | `ClassicNowPlaying` |
+| Card-style selection panel with labels and values | `ClassicSelectionCard` |
+| Heart / “love” button | fooyin's own `LoveControl`, placed in the transport strip |
+| Uppercase `#  TITLE  ARTIST  ALBUM  TIME` headers | not reproducible — `QHeaderView` takes colour, weight and padding from the stylesheet, not the text or its case |
+| Exact panel widths (296 / 320 px) | splitter sizes are whatever the layout's splitter state records |
 
-What does carry over: the panel arrangement (library | playlist | selection info,
-lyrics beside artwork, transport strip along the bottom), the playlist columns,
-the Base16 palette in every widget, and the chrome — menus, inputs, scrollbars,
-headers, tabs, sliders, item rows — from `classic-dark.qss`.
+Everything else is `classic-dark.qss`: the Base16 palette in every widget, plus
+menus, inputs, scrollbars, headers, tabs, sliders and item rows.
 
 ## Custom widgets
 
-Two panels the mockup has, and fooyin does not, are added as real widgets
+Three panels the mockup has, and fooyin does not, are added as real widgets
 rather than faked with styling:
 
 | Widget | Layout name | Shows |
 | --- | --- | --- |
+| Library Sidebar | `ClassicLibrarySidebar` | `LIBRARY` heading, then a tree of All Music and the Artists / Albums / Genres categories, with a count per category and per value |
 | Now Playing Card | `ClassicNowPlaying` | 56 px rounded cover, title, artist · album — the mockup's transport-bar block |
 | Selection Card | `ClassicSelectionCard` | 96 px rounded cover, title, artist · album, then `Format` and `Plays` rows — the mockup's rail card |
 
-Both are in `widgets/classicdarkwidgets.{h,cpp}` as ordinary `FyWidget`
+All three are in `widgets/classicdarkwidgets.{h,cpp}` as ordinary `FyWidget`
 subclasses. `nix/patches/classic-dark-widgets.patch` copies them into
 `src/gui/classicdark/`, adds the source to `src/gui/CMakeLists.txt`, and
 registers them next to the built-in widgets in `Widgets::registerWidgets()`:
@@ -170,6 +169,7 @@ registers them next to the built-in widgets in `Widgets::registerWidgets()`:
 ```cpp
 provider->registerWidget(u"ClassicNowPlaying"_s, …, tr("Now Playing Card"));
 provider->registerWidget(u"ClassicSelectionCard"_s, …, tr("Selection Card"));
+provider->registerWidget(u"ClassicLibrarySidebar"_s, …, tr("Library Sidebar"));
 ```
 
 That registration is what makes the layout able to call them: the widget
@@ -179,6 +179,7 @@ does exactly that:
 
 - `ClassicSelectionCard` takes the place of `SelectionInfo` in the right-hand
   column.
+- `ClassicLibrarySidebar` takes the place of `LibraryTree` in the left column.
 - `ClassicNowPlaying` is the first child of the transport splitter, followed by
   `PlayerControls`, `SeekBar`, `LoveControl` (fooyin's own heart button),
   `PlaylistControls` and `VolumeControls`. The transport splitter's saved sizes
@@ -186,11 +187,39 @@ does exactly that:
 
 They read fooyin's models rather than copies: the card follows
 `TrackSelectionController::displayTrack()`, the transport block follows
-`PlayerController::currentTrack()`, and artwork comes from `CoverProvider`
-(including the `coverAdded` signal, so late-loading covers appear). Everything
-visual is in `theme/classic-dark.qss` under their object names
-(`#classicNowPlaying`, `#cdArtwork`, `#cdCardTitle`, `#cdCardValue`, …), so a
-colour or font change there restyles them.
+`PlayerController::currentTrack()`, artwork comes from `CoverProvider`
+(including the `coverAdded` signal, so late-loading covers appear), and the
+sidebar is built from `MusicLibrary::libraryTracks()`. Everything visual is in
+`theme/classic-dark.qss` under their object names (`#classicNowPlaying`,
+`#cdArtwork`, `#cdCardTitle`, `#cdCardValue`, `#cdLibraryTree`, …), so a colour
+or font change there restyles them.
+
+### Filtering from the sidebar
+
+Counts are computed by walking the library once: artists from
+`Track::artists()`, albums from `Track::album()`, genres from `Track::genres()`,
+each counted once per track. The tree is rebuilt — coalesced through a
+zero-delay timer — when the library reports `tracksLoaded`, `tracksAdded`,
+`tracksUpdated`, `tracksDeleted`, `tracksMetadataChanged` or
+`visibleLibraryTracksChanged`.
+
+Clicking a leaf sends a request to every searchable widget in the layout:
+
+```cpp
+const WidgetList widgets = m_layout->findWidgetsByFeatures(FyWidget::Search | FyWidget::ExclusiveSearch);
+widget->searchEvent(SearchRequest{query, EmptySearchMode::Clear});
+```
+
+The query is written in fooyin's own query language — `artist IS "Aphex Twin"`,
+`album IS "Kid A"`, `genre IS "Trip Hop"` — quoted the way fooyin's autoplaylist
+builder quotes values, so backslashes and quotes inside metadata survive. The
+playlist (`ExclusiveSearch`) handles it exactly as if you had typed it into a
+search bar, which filters the view and never modifies the playlist. All Music
+sends an empty request, which clears the filter.
+
+`Recently Added` is deliberately not one of the rows: fooyin's query language
+has date comparisons, but there is no track accessor for an added timestamp that
+would let the row show an honest count.
 
 Adding a widget of your own is the same three steps: a unique `layoutName()`, a
 `provider->registerWidget()` call, and the name in a `.fyl`.

@@ -6,9 +6,11 @@
 
 #include "classicdarkwidgets.h"
 
+#include <core/library/musiclibrary.h>
 #include <core/player/playercontroller.h>
 #include <core/track.h>
 #include <gui/coverprovider.h>
+#include <gui/layout/editablelayout.h>
 #include <gui/trackselectioncontroller.h>
 
 #include <QFrame>
@@ -18,7 +20,12 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QStringList>
+#include <QTimer>
+#include <QTreeWidget>
+#include <QTreeWidgetItemIterator>
 #include <QVBoxLayout>
+
+#include <algorithm>
 
 using namespace Qt::StringLiterals;
 
@@ -37,6 +44,24 @@ QLabel* makeLabel(QWidget* parent, const QString& objectName)
 void applyCover(QLabel* label, const QPixmap& pixmap, int size, int radius)
 {
     label->setPixmap(classicRoundedCover(pixmap, size, radius, label->devicePixelRatioF()));
+}
+
+//: Values passed to fooyin's query language are quoted the way its own query
+//: builder quotes them.
+QString quotedValue(QString value)
+{
+    value.replace(uR"(\)"_s, uR"(\\)"_s);
+    value.replace(uR"(")"_s, uR"(\")"_s);
+    return uR"("%1")"_s.arg(value);
+}
+
+QStringList sortedKeys(const QHash<QString, int>& values)
+{
+    QStringList keys = values.keys();
+    std::sort(keys.begin(), keys.end(), [](const QString& first, const QString& second) {
+        return first.compare(second, Qt::CaseInsensitive) < 0;
+    });
+    return keys;
 }
 } // namespace
 
@@ -293,5 +318,164 @@ void ClassicSelectionCard::updateCover(const Track& track)
 
     applyCover(m_artwork, m_cover->trackCoverThumbnail(track, QSize{SelectionArtSize, SelectionArtSize}),
                SelectionArtSize, 10);
+}
+
+/* --------------------------------------------------- library sidebar */
+
+ClassicLibrarySidebar::ClassicLibrarySidebar(MusicLibrary* library, EditableLayout* layout, QWidget* parent)
+    : FyWidget{parent}
+    , m_library{library}
+    , m_layout{layout}
+    , m_tree{new QTreeWidget{this}}
+    , m_rebuildTimer{new QTimer{this}}
+{
+    setObjectName(u"classicLibrarySidebar"_s);
+
+    auto* heading = makeLabel(this, u"cdLibraryHeading"_s);
+    heading->setText(tr("LIBRARY"));
+
+    m_tree->setObjectName(u"cdLibraryTree"_s);
+    m_tree->setColumnCount(2);
+    m_tree->setHeaderHidden(true);
+    m_tree->setRootIsDecorated(true);
+    m_tree->setUniformRowHeights(true);
+    m_tree->setSelectionMode(QAbstractItemView::SingleSelection);
+    m_tree->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    m_tree->setFrameShape(QFrame::NoFrame);
+    m_tree->setTextElideMode(Qt::ElideRight);
+
+    auto* root = new QVBoxLayout{this};
+    root->setContentsMargins(10, 10, 10, 10);
+    root->setSpacing(6);
+    root->addWidget(heading);
+    root->addWidget(m_tree, 1);
+
+    QObject::connect(m_tree, &QTreeWidget::itemClicked, this, &ClassicLibrarySidebar::handleItemClicked);
+
+    m_rebuildTimer->setSingleShot(true);
+    m_rebuildTimer->setInterval(0);
+    QObject::connect(m_rebuildTimer, &QTimer::timeout, this, &ClassicLibrarySidebar::rebuild);
+
+    if(m_library) {
+        const auto schedule = [this]() { scheduleRebuild(); };
+        QObject::connect(m_library, &MusicLibrary::tracksLoaded, this, schedule);
+        QObject::connect(m_library, &MusicLibrary::tracksAdded, this, schedule);
+        QObject::connect(m_library, &MusicLibrary::tracksUpdated, this, schedule);
+        QObject::connect(m_library, &MusicLibrary::tracksDeleted, this, schedule);
+        QObject::connect(m_library, &MusicLibrary::tracksMetadataChanged, this, schedule);
+        QObject::connect(m_library, &MusicLibrary::visibleLibraryTracksChanged, this, schedule);
+    }
+
+    rebuild();
+}
+
+QString ClassicLibrarySidebar::name() const
+{
+    return tr("Library Sidebar");
+}
+
+QString ClassicLibrarySidebar::layoutName() const
+{
+    return u"ClassicLibrarySidebar"_s;
+}
+
+void ClassicLibrarySidebar::scheduleRebuild()
+{
+    m_rebuildTimer->start();
+}
+
+void ClassicLibrarySidebar::rebuild()
+{
+    const QString previous = m_tree->currentItem() ? m_tree->currentItem()->data(0, Qt::UserRole).toString()
+                                                  : QString{};
+
+    m_tree->clear();
+
+    const TrackList tracks = m_library ? m_library->libraryTracks() : TrackList{};
+
+    QHash<QString, int> artists;
+    QHash<QString, int> albums;
+    QHash<QString, int> genres;
+
+    for(const Track& track : tracks) {
+        for(const QString& artist : track.artists()) {
+            if(!artist.isEmpty()) {
+                ++artists[artist];
+            }
+        }
+        if(const QString album = track.album(); !album.isEmpty()) {
+            ++albums[album];
+        }
+        for(const QString& genre : track.genres()) {
+            if(!genre.isEmpty()) {
+                ++genres[genre];
+            }
+        }
+    }
+
+    const auto addRow = [this](QTreeWidgetItem* parent, const QString& text, const QString& count,
+                               const QString& query, bool leaf) {
+        auto* item = parent ? new QTreeWidgetItem{parent} : new QTreeWidgetItem{m_tree};
+        item->setText(0, text);
+        item->setText(1, count);
+        item->setTextAlignment(1, Qt::AlignRight | Qt::AlignVCenter);
+        item->setData(0, Qt::UserRole, query);
+        item->setData(0, Qt::UserRole + 1, leaf);
+        return item;
+    };
+
+    addRow(nullptr, tr("All Music"), QString::number(tracks.size()), QString{}, true);
+
+    const auto addCategory = [&](const QString& title, const QHash<QString, int>& values, const QString& field) {
+        auto* category = addRow(nullptr, title, QString::number(values.size()), QString{}, false);
+        for(const QString& value : sortedKeys(values)) {
+            addRow(category, value, QString::number(values.value(value)),
+                   field + u" IS "_s + quotedValue(value), true);
+        }
+        return category;
+    };
+
+    addCategory(tr("Artists"), artists, u"artist"_s);
+    addCategory(tr("Albums"), albums, u"album"_s);
+    addCategory(tr("Genres"), genres, u"genre"_s);
+
+    if(!previous.isEmpty()) {
+        for(QTreeWidgetItemIterator it{m_tree}; *it; ++it) {
+            if((*it)->data(0, Qt::UserRole).toString() == previous) {
+                m_tree->setCurrentItem(*it);
+                break;
+            }
+        }
+    }
+}
+
+void ClassicLibrarySidebar::handleItemClicked(QTreeWidgetItem* item, int /*column*/)
+{
+    if(!item) {
+        return;
+    }
+
+    if(!item->data(0, Qt::UserRole + 1).toBool()) {
+        item->setExpanded(!item->isExpanded());
+        return;
+    }
+
+    applyFilter(item->data(0, Qt::UserRole).toString());
+}
+
+void ClassicLibrarySidebar::applyFilter(const QString& query)
+{
+    if(!m_layout) {
+        return;
+    }
+
+    const SearchRequest request{query, EmptySearchMode::Clear};
+
+    const WidgetList widgets = m_layout->findWidgetsByFeatures(FyWidget::Search | FyWidget::ExclusiveSearch);
+    for(FyWidget* widget : widgets) {
+        if(widget && widget != this) {
+            widget->searchEvent(request);
+        }
+    }
 }
 } // namespace Fooyin
