@@ -12,10 +12,10 @@ index 938ee7a..41fad5c 100644
      widgets/editabletabbar.cpp
 diff --git a/src/gui/classicdark/classicdarkwidgets.cpp b/src/gui/classicdark/classicdarkwidgets.cpp
 new file mode 100644
-index 0000000..4d08dec
+index 0000000..ef9702f
 --- /dev/null
 +++ b/src/gui/classicdark/classicdarkwidgets.cpp
-@@ -0,0 +1,421 @@
+@@ -0,0 +1,411 @@
 +/*
 + * Classic Dark widgets for fooyin.
 + *
@@ -35,6 +35,7 @@ index 0000000..4d08dec
 +#include <QLabel>
 +#include <QPainter>
 +#include <QPainterPath>
++#include <QResizeEvent>
 +#include <QStringList>
 +#include <QTimer>
 +#include <QTreeWidget>
@@ -77,50 +78,18 @@ index 0000000..4d08dec
 +}
 +} // namespace
 +
-+QPixmap classicRoundedCover(const QPixmap& source, int size, int radius, qreal dpr)
-+{
-+    if(size <= 0) {
-+        return {};
-+    }
-+
-+    const int pixels = static_cast<int>(size * dpr);
-+
-+    QPixmap result{pixels, pixels};
-+    result.fill(Qt::transparent);
-+
-+    if(source.isNull()) {
-+        return result;
-+    }
-+
-+    const QPixmap scaled = source.scaled(pixels, pixels, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
-+
-+    QPainter painter{&result};
-+    painter.setRenderHint(QPainter::Antialiasing);
-+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
-+
-+    QPainterPath clip;
-+    clip.addRoundedRect(QRectF{0, 0, qreal(pixels), qreal(pixels)}, radius * dpr, radius * dpr);
-+    painter.setClipPath(clip);
-+
-+    // KeepAspectRatioByExpanding overshoots in one direction: centre the crop.
-+    painter.drawPixmap((pixels - scaled.width()) / 2, (pixels - scaled.height()) / 2, scaled);
-+
-+    result.setDevicePixelRatio(dpr);
-+    return result;
-+}
-+
 +/* --------------------------------------------------------- cover art */
 +
-+class ClassicCoverArt : public QLabel
++class ClassicCoverArt : public QWidget
 +{
 +public:
 +    explicit ClassicCoverArt(QWidget* parent = nullptr)
-+        : QLabel{parent}
++        : QWidget{parent}
 +    {
 +        setObjectName(u"cdArtworkLarge"_s);
-+        setAlignment(Qt::AlignCenter);
++        setAttribute(Qt::WA_TranslucentBackground);
 +
-+        QSizePolicy policy{QSizePolicy::Ignored, QSizePolicy::Preferred};
++        QSizePolicy policy{QSizePolicy::Expanding, QSizePolicy::Preferred};
 +        policy.setHeightForWidth(true);
 +        setSizePolicy(policy);
 +
@@ -130,7 +99,7 @@ index 0000000..4d08dec
 +    void setCover(const QPixmap& cover)
 +    {
 +        m_cover = cover;
-+        updatePixmap();
++        update();
 +    }
 +
 +    [[nodiscard]] bool hasHeightForWidth() const override { return true; }
@@ -139,19 +108,40 @@ index 0000000..4d08dec
 +    [[nodiscard]] QSize minimumSizeHint() const override { return QSize{CoverArtMinSize, CoverArtMinSize}; }
 +
 +protected:
-+    void resizeEvent(QResizeEvent* event) override
++    void paintEvent(QPaintEvent* /*event*/) override
 +    {
-+        QLabel::resizeEvent(event);
-+        updatePixmap();
++        QPainter painter{this};
++        painter.setRenderHint(QPainter::Antialiasing);
++        painter.setRenderHint(QPainter::SmoothPixmapTransform);
++
++        // Always a square, centred in whatever the panel gives us, so the artwork
++        // never stretches and both edges of the panel stay filled when it is wider.
++        const qreal side = std::min(width(), height());
++        const QRectF area{(width() - side) / 2.0, (height() - side) / 2.0, side, side};
++
++        QPainterPath clip;
++        clip.addRoundedRect(area, CoverArtRadius, CoverArtRadius);
++        painter.setClipPath(clip);
++        painter.fillRect(area, QColor(u"#202020"_s));
++
++        if(m_cover.isNull() || side <= 0.0) {
++            return;
++        }
++
++        const qreal dpr = devicePixelRatioF();
++        const int pixels = std::max(1, qRound(side * dpr));
++
++        QPixmap scaled = m_cover.scaled(pixels, pixels, Qt::KeepAspectRatioByExpanding,
++                                        Qt::SmoothTransformation);
++        scaled.setDevicePixelRatio(dpr);
++
++        // KeepAspectRatioByExpanding overshoots in one direction: centre the crop.
++        painter.drawPixmap(QPointF{area.x() + (side - scaled.width() / dpr) / 2.0,
++                                   area.y() + (side - scaled.height() / dpr) / 2.0},
++                           scaled);
 +    }
 +
 +private:
-+    void updatePixmap()
-+    {
-+        const int side = width() > 0 ? width() : 220;
-+        QLabel::setPixmap(classicRoundedCover(m_cover, side, CoverArtRadius, devicePixelRatioF()));
-+    }
-+
 +    QPixmap m_cover;
 +};
 +
@@ -232,7 +222,7 @@ index 0000000..4d08dec
 +        m_subtitle->hide();
 +        m_formatValue->setText(u"—"_s);
 +        m_playsValue->setText(u"—"_s);
-+        m_artwork->clear();
++        m_artwork->setCover({});
 +        return;
 +    }
 +
@@ -274,7 +264,7 @@ index 0000000..4d08dec
 +        return;
 +    }
 +
-+    const int side = m_artwork->width() > 0 ? m_artwork->width() : 512;
++    const int side = std::max(1, m_artwork->width());
 +    m_artwork->setCover(m_cover->trackCoverThumbnail(track, QSize{side, side}));
 +}
 +
@@ -439,10 +429,10 @@ index 0000000..4d08dec
 +} // namespace Fooyin
 diff --git a/src/gui/classicdark/classicdarkwidgets.h b/src/gui/classicdark/classicdarkwidgets.h
 new file mode 100644
-index 0000000..b6ecfe3
+index 0000000..ef33fa2
 --- /dev/null
 +++ b/src/gui/classicdark/classicdarkwidgets.h
-@@ -0,0 +1,92 @@
+@@ -0,0 +1,87 @@
 +/*
 + * Classic Dark widgets for fooyin.
 + *
@@ -457,8 +447,6 @@ index 0000000..b6ecfe3
 +#pragma once
 +
 +#include <gui/fywidget.h>
-+
-+#include <QPixmap>
 +
 +class QLabel;
 +class QTimer;
@@ -531,9 +519,6 @@ index 0000000..b6ecfe3
 +    QTreeWidget* m_tree;
 +    QTimer* m_rebuildTimer;
 +};
-+
-+/*! Draws @p source clipped to a rounded square of @p size logical pixels. */
-+QPixmap classicRoundedCover(const QPixmap& source, int size, int radius, qreal dpr = 1.0);
 +} // namespace Fooyin
 diff --git a/src/gui/widgets.cpp b/src/gui/widgets.cpp
 index 3660188..a4cbbc3 100644

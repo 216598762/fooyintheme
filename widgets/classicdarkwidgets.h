@@ -13,8 +13,6 @@
 
 #include <gui/fywidget.h>
 
-#include <QPixmap>
-
 class QLabel;
 class QTimer;
 class QTreeWidget;
@@ -86,7 +84,4 @@ private:
     QTreeWidget* m_tree;
     QTimer* m_rebuildTimer;
 };
-
-/*! Draws @p source clipped to a rounded square of @p size logical pixels. */
-QPixmap classicRoundedCover(const QPixmap& source, int size, int radius, qreal dpr = 1.0);
 } // namespace Fooyin

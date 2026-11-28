@@ -17,6 +17,7 @@
 #include <QLabel>
 #include <QPainter>
 #include <QPainterPath>
+#include <QResizeEvent>
 #include <QStringList>
 #include <QTimer>
 #include <QTreeWidget>
@@ -59,50 +60,18 @@ QStringList sortedKeys(const QHash<QString, int>& values)
 }
 } // namespace
 
-QPixmap classicRoundedCover(const QPixmap& source, int size, int radius, qreal dpr)
-{
-    if(size <= 0) {
-        return {};
-    }
-
-    const int pixels = static_cast<int>(size * dpr);
-
-    QPixmap result{pixels, pixels};
-    result.fill(Qt::transparent);
-
-    if(source.isNull()) {
-        return result;
-    }
-
-    const QPixmap scaled = source.scaled(pixels, pixels, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
-
-    QPainter painter{&result};
-    painter.setRenderHint(QPainter::Antialiasing);
-    painter.setRenderHint(QPainter::SmoothPixmapTransform);
-
-    QPainterPath clip;
-    clip.addRoundedRect(QRectF{0, 0, qreal(pixels), qreal(pixels)}, radius * dpr, radius * dpr);
-    painter.setClipPath(clip);
-
-    // KeepAspectRatioByExpanding overshoots in one direction: centre the crop.
-    painter.drawPixmap((pixels - scaled.width()) / 2, (pixels - scaled.height()) / 2, scaled);
-
-    result.setDevicePixelRatio(dpr);
-    return result;
-}
-
 /* --------------------------------------------------------- cover art */
 
-class ClassicCoverArt : public QLabel
+class ClassicCoverArt : public QWidget
 {
 public:
     explicit ClassicCoverArt(QWidget* parent = nullptr)
-        : QLabel{parent}
+        : QWidget{parent}
     {
         setObjectName(u"cdArtworkLarge"_s);
-        setAlignment(Qt::AlignCenter);
+        setAttribute(Qt::WA_TranslucentBackground);
 
-        QSizePolicy policy{QSizePolicy::Ignored, QSizePolicy::Preferred};
+        QSizePolicy policy{QSizePolicy::Expanding, QSizePolicy::Preferred};
         policy.setHeightForWidth(true);
         setSizePolicy(policy);
 
@@ -112,7 +81,7 @@ public:
     void setCover(const QPixmap& cover)
     {
         m_cover = cover;
-        updatePixmap();
+        update();
     }
 
     [[nodiscard]] bool hasHeightForWidth() const override { return true; }
@@ -121,19 +90,40 @@ public:
     [[nodiscard]] QSize minimumSizeHint() const override { return QSize{CoverArtMinSize, CoverArtMinSize}; }
 
 protected:
-    void resizeEvent(QResizeEvent* event) override
+    void paintEvent(QPaintEvent* /*event*/) override
     {
-        QLabel::resizeEvent(event);
-        updatePixmap();
+        QPainter painter{this};
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setRenderHint(QPainter::SmoothPixmapTransform);
+
+        // Always a square, centred in whatever the panel gives us, so the artwork
+        // never stretches and both edges of the panel stay filled when it is wider.
+        const qreal side = std::min(width(), height());
+        const QRectF area{(width() - side) / 2.0, (height() - side) / 2.0, side, side};
+
+        QPainterPath clip;
+        clip.addRoundedRect(area, CoverArtRadius, CoverArtRadius);
+        painter.setClipPath(clip);
+        painter.fillRect(area, QColor(u"#202020"_s));
+
+        if(m_cover.isNull() || side <= 0.0) {
+            return;
+        }
+
+        const qreal dpr = devicePixelRatioF();
+        const int pixels = std::max(1, qRound(side * dpr));
+
+        QPixmap scaled = m_cover.scaled(pixels, pixels, Qt::KeepAspectRatioByExpanding,
+                                        Qt::SmoothTransformation);
+        scaled.setDevicePixelRatio(dpr);
+
+        // KeepAspectRatioByExpanding overshoots in one direction: centre the crop.
+        painter.drawPixmap(QPointF{area.x() + (side - scaled.width() / dpr) / 2.0,
+                                   area.y() + (side - scaled.height() / dpr) / 2.0},
+                           scaled);
     }
 
 private:
-    void updatePixmap()
-    {
-        const int side = width() > 0 ? width() : 220;
-        QLabel::setPixmap(classicRoundedCover(m_cover, side, CoverArtRadius, devicePixelRatioF()));
-    }
-
     QPixmap m_cover;
 };
 
@@ -214,7 +204,7 @@ void ClassicNowPlayingCard::updateTrack(const Track& track)
         m_subtitle->hide();
         m_formatValue->setText(u"—"_s);
         m_playsValue->setText(u"—"_s);
-        m_artwork->clear();
+        m_artwork->setCover({});
         return;
     }
 
@@ -256,7 +246,7 @@ void ClassicNowPlayingCard::updateCover(const Track& track)
         return;
     }
 
-    const int side = m_artwork->width() > 0 ? m_artwork->width() : 512;
+    const int side = std::max(1, m_artwork->width());
     m_artwork->setCover(m_cover->trackCoverThumbnail(track, QSize{side, side}));
 }
 
