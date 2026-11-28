@@ -139,7 +139,7 @@ transport strip is fooyin's own `PlayerControls`, `SeekBar`, `LoveControl`,
 
 `index.html` (and `docs/layout.png`) is the design target. A fooyin layout file
 only says *which widget goes where*; the widgets themselves come from the
-player. Three of the mockup's panels have no built-in equivalent, so the theme
+player. Two of the mockup's panels have no built-in equivalent, so the theme
 adds them as real widgets — see [Custom widgets](#custom-widgets). What is left
 is styling:
 
