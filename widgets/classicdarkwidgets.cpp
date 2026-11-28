@@ -245,7 +245,7 @@ ClassicNowPlayingCard::ClassicNowPlayingCard(PlayerController* player, CoverProv
         auto* label = makeLabel(row, u"cdDetailLabel"_s);
         label->setText(name);
         label->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
-        label->setMinimumWidth(84);
+        label->setMinimumWidth(100);
 
         auto* value = new ClassicElidedLabel{row};
         value->setObjectName(u"cdDetailValue"_s);

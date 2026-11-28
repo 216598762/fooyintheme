@@ -12,7 +12,7 @@ index 938ee7a..41fad5c 100644
      widgets/editabletabbar.cpp
 diff --git a/src/gui/classicdark/classicdarkwidgets.cpp b/src/gui/classicdark/classicdarkwidgets.cpp
 new file mode 100644
-index 0000000..a2d7c49
+index 0000000..366f5ca
 --- /dev/null
 +++ b/src/gui/classicdark/classicdarkwidgets.cpp
 @@ -0,0 +1,590 @@
@@ -263,7 +263,7 @@ index 0000000..a2d7c49
 +        auto* label = makeLabel(row, u"cdDetailLabel"_s);
 +        label->setText(name);
 +        label->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
-+        label->setMinimumWidth(84);
++        label->setMinimumWidth(100);
 +
 +        auto* value = new ClassicElidedLabel{row};
 +        value->setObjectName(u"cdDetailValue"_s);
