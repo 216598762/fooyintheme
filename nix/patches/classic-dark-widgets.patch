@@ -12,10 +12,10 @@ index 938ee7a..41fad5c 100644
      widgets/editabletabbar.cpp
 diff --git a/src/gui/classicdark/classicdarkwidgets.cpp b/src/gui/classicdark/classicdarkwidgets.cpp
 new file mode 100644
-index 0000000..7b345d3
+index 0000000..a2d7c49
 --- /dev/null
 +++ b/src/gui/classicdark/classicdarkwidgets.cpp
-@@ -0,0 +1,422 @@
+@@ -0,0 +1,590 @@
 +/*
 + * Classic Dark widgets for fooyin.
 + *
@@ -29,13 +29,18 @@ index 0000000..7b345d3
 +#include <core/track.h>
 +#include <gui/coverprovider.h>
 +#include <gui/layout/editablelayout.h>
++#include <utils/stringutils.h>
++#include <utils/utils.h>
 +
++#include <QDir>
 +#include <QFrame>
-+#include <QGridLayout>
++#include <QHBoxLayout>
 +#include <QLabel>
++#include <QLocale>
 +#include <QPainter>
 +#include <QPainterPath>
 +#include <QResizeEvent>
++#include <QScrollArea>
 +#include <QStringList>
 +#include <QTimer>
 +#include <QTreeWidget>
@@ -156,6 +161,50 @@ index 0000000..7b345d3
 +    QPixmap m_cover;
 +};
 +
++/* --------------------------------------------------- elided value label */
++
++class ClassicElidedLabel : public QLabel
++{
++public:
++    explicit ClassicElidedLabel(QWidget* parent = nullptr)
++        : QLabel{parent}
++    {
++        setTextFormat(Qt::PlainText);
++        setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
++        setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
++    }
++
++    void setFullText(const QString& text)
++    {
++        m_full = text;
++        setToolTip(text);
++        elide();
++    }
++
++    [[nodiscard]] QSize minimumSizeHint() const override
++    {
++        QSize hint = QLabel::minimumSizeHint();
++        hint.setWidth(24);
++        return hint;
++    }
++
++protected:
++    void resizeEvent(QResizeEvent* event) override
++    {
++        QLabel::resizeEvent(event);
++        elide();
++    }
++
++private:
++    void elide()
++    {
++        const int available = contentsRect().width();
++        QLabel::setText(available > 0 ? fontMetrics().elidedText(m_full, Qt::ElideMiddle, available) : m_full);
++    }
++
++    QString m_full;
++};
++
 +/* ------------------------------------------------------ now playing card */
 +
 +ClassicNowPlayingCard::ClassicNowPlayingCard(PlayerController* player, CoverProvider* cover, QWidget* parent)
@@ -165,8 +214,6 @@ index 0000000..7b345d3
 +    , m_artwork{new ClassicCoverArt{this}}
 +    , m_title{makeLabel(this, u"cdCardTitle"_s)}
 +    , m_subtitle{makeLabel(this, u"cdCardSubtitle"_s)}
-+    , m_formatValue{makeLabel(this, u"cdCardValue"_s)}
-+    , m_playsValue{makeLabel(this, u"cdCardValue"_s)}
 +{
 +    setObjectName(u"classicNowPlayingCard"_s);
 +
@@ -175,28 +222,96 @@ index 0000000..7b345d3
 +    m_subtitle->setTextInteractionFlags(Qt::TextSelectableByMouse);
 +    m_subtitle->setWordWrap(true);
 +
-+    m_formatValue->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-+    m_playsValue->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-+
 +    auto* separator = new QFrame{this};
 +    separator->setObjectName(u"cdSeparator"_s);
 +    separator->setFrameShape(QFrame::HLine);
 +    separator->setFixedHeight(1);
 +
-+    auto* formatLabel = makeLabel(this, u"cdCardLabel"_s);
-+    formatLabel->setText(tr("Format"));
-+    auto* playsLabel = makeLabel(this, u"cdCardLabel"_s);
-+    playsLabel->setText(tr("Plays"));
++    auto* details = new QWidget;
++    details->setObjectName(u"cdDetails"_s);
++    details->setAutoFillBackground(false);
 +
-+    auto* rows = new QGridLayout;
-+    rows->setContentsMargins(0, 0, 0, 0);
-+    rows->setHorizontalSpacing(12);
-+    rows->setVerticalSpacing(6);
-+    rows->addWidget(formatLabel, 0, 0);
-+    rows->addWidget(m_formatValue, 0, 1);
-+    rows->addWidget(playsLabel, 1, 0);
-+    rows->addWidget(m_playsValue, 1, 1);
-+    rows->setColumnStretch(1, 1);
++    auto* detailsLayout = new QVBoxLayout{details};
++    detailsLayout->setContentsMargins(0, 0, 0, 0);
++    detailsLayout->setSpacing(10);
++
++    const auto addSection = [&](const QString& title) {
++        auto* section = new QWidget{details};
++        section->setObjectName(u"cdDetailSection"_s);
++
++        auto* layout = new QVBoxLayout{section};
++        layout->setContentsMargins(0, 0, 0, 0);
++        layout->setSpacing(3);
++
++        auto* heading = makeLabel(section, u"cdDetailHeading"_s);
++        heading->setText(title);
++        layout->addWidget(heading);
++
++        detailsLayout->addWidget(section);
++        m_sections.append(section);
++        return layout;
++    };
++
++    const auto addRow = [this](QVBoxLayout* section, const QString& key, const QString& name) {
++        auto* row = new QWidget{section->parentWidget()};
++        row->setObjectName(u"cdDetailRow"_s);
++
++        auto* layout = new QHBoxLayout{row};
++        layout->setContentsMargins(0, 0, 0, 0);
++        layout->setSpacing(10);
++
++        auto* label = makeLabel(row, u"cdDetailLabel"_s);
++        label->setText(name);
++        label->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
++        label->setMinimumWidth(84);
++
++        auto* value = new ClassicElidedLabel{row};
++        value->setObjectName(u"cdDetailValue"_s);
++
++        layout->addWidget(label, 0, Qt::AlignTop);
++        layout->addWidget(value, 1);
++
++        section->addWidget(row);
++        row->hide();
++        m_details.insert(key, value);
++    };
++
++    QVBoxLayout* section = addSection(tr("METADATA"));
++    addRow(section, u"albumArtist"_s, tr("Album Artist"));
++    addRow(section, u"date"_s, tr("Date"));
++    addRow(section, u"genre"_s, tr("Genre"));
++    addRow(section, u"trackNumber"_s, tr("Track Number"));
++
++    section = addSection(tr("LOCATION"));
++    addRow(section, u"fileName"_s, tr("File Name"));
++    addRow(section, u"folder"_s, tr("Folder"));
++    addRow(section, u"filePath"_s, tr("File Path"));
++    addRow(section, u"fileSize"_s, tr("File Size"));
++    addRow(section, u"lastModified"_s, tr("Last Modified"));
++    addRow(section, u"created"_s, tr("Created"));
++    addRow(section, u"added"_s, tr("Added"));
++
++    section = addSection(tr("GENERAL"));
++    addRow(section, u"duration"_s, tr("Duration"));
++    addRow(section, u"samples"_s, tr("Samples"));
++    addRow(section, u"channels"_s, tr("Channels"));
++    addRow(section, u"bitDepth"_s, tr("Bit Depth"));
++    addRow(section, u"bitrate"_s, tr("Bitrate"));
++    addRow(section, u"sampleRate"_s, tr("Sample Rate"));
++    addRow(section, u"codec"_s, tr("Codec"));
++    addRow(section, u"tagTypes"_s, tr("Tag Types"));
++
++    detailsLayout->addStretch();
++
++    // A rail can be shorter than the listing, so it scrolls rather than clipping
++    // rows; the scrollbar only appears when it has to.
++    auto* scroll = new QScrollArea{this};
++    scroll->setObjectName(u"cdDetailsScroll"_s);
++    scroll->setFrameShape(QFrame::NoFrame);
++    scroll->setWidgetResizable(true);
++    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
++    scroll->setWidget(details);
++    scroll->viewport()->setAutoFillBackground(false);
 +
 +    auto* root = new QVBoxLayout{this};
 +    root->setContentsMargins(12, 12, 12, 12);
@@ -205,8 +320,7 @@ index 0000000..7b345d3
 +    root->addWidget(m_title);
 +    root->addWidget(m_subtitle);
 +    root->addWidget(separator);
-+    root->addLayout(rows);
-+    root->addStretch();
++    root->addWidget(scroll, 1);
 +
 +    QObject::connect(m_player, &PlayerController::currentTrackChanged, this, &ClassicNowPlayingCard::updateTrack);
 +    QObject::connect(m_player, &PlayerController::currentTrackUpdated, this, &ClassicNowPlayingCard::updateTrack);
@@ -225,14 +339,52 @@ index 0000000..7b345d3
 +    return u"ClassicNowPlayingCard"_s;
 +}
 +
++void ClassicNowPlayingCard::setDetail(const QString& key, const QString& text)
++{
++    auto* value = m_details.value(key);
++    if(!value) {
++        return;
++    }
++
++    value->setFullText(text);
++
++    if(QWidget* row = value->parentWidget()) {
++        row->setVisible(!text.isEmpty());
++    }
++}
++
++void ClassicNowPlayingCard::refreshSections()
++{
++    for(QWidget* section : m_sections) {
++        auto* layout = qobject_cast<QVBoxLayout*>(section->layout());
++        if(!layout) {
++            continue;
++        }
++
++        bool hasRow = false;
++        for(int i = 1; i < layout->count(); ++i) {
++            const auto* row = layout->itemAt(i)->widget();
++            if(row && !row->isHidden()) {
++                hasRow = true;
++                break;
++            }
++        }
++
++        section->setVisible(hasRow);
++    }
++}
++
 +void ClassicNowPlayingCard::updateTrack(const Track& track)
 +{
 +    if(!track.isValid()) {
 +        m_title->setText(tr("Nothing playing"));
 +        m_subtitle->clear();
 +        m_subtitle->hide();
-+        m_formatValue->setText(u"—"_s);
-+        m_playsValue->setText(u"—"_s);
++
++        for(QWidget* section : m_sections) {
++            section->hide();
++        }
++
 +        m_artwork->setCover({});
 +        return;
 +    }
@@ -251,20 +403,36 @@ index 0000000..7b345d3
 +    m_subtitle->setText(subtitle.join(u" · "_s));
 +    m_subtitle->setVisible(!subtitle.isEmpty());
 +
-+    QStringList format;
-+    if(const QString codec = track.codec(); !codec.isEmpty()) {
-+        format.append(codec);
-+    }
-+    if(track.bitDepth() > 0) {
-+        format.append(tr("%1-bit").arg(track.bitDepth()));
-+    }
-+    if(track.sampleRate() > 0) {
-+        format.append(tr("%1 kHz").arg(QString::number(track.sampleRate() / 1000.0, 'g', 4)));
-+    }
-+    m_formatValue->setText(format.isEmpty() ? u"—"_s : format.join(u" · "_s));
++    // Metadata: artist, title and album are the header above.
++    setDetail(u"albumArtist"_s, track.albumArtistsJoined(u", "_s));
++    setDetail(u"date"_s, track.date());
++    setDetail(u"genre"_s, track.genresJoined(u", "_s));
++    setDetail(u"trackNumber"_s, track.trackNumber());
 +
-+    m_playsValue->setText(track.playCount() > 0 ? QString::number(track.playCount()) : u"—"_s);
++    // Location.
++    const bool isLocalFile = !track.isRemote() && !track.isVirtual();
++    const QString path = isLocalFile ? QDir::toNativeSeparators(track.path()) : track.path();
++    const QString filepath = isLocalFile ? QDir::toNativeSeparators(track.prettyFilepath()) : track.prettyFilepath();
 +
++    setDetail(u"fileName"_s, track.filename());
++    setDetail(u"folder"_s, path);
++    setDetail(u"filePath"_s, filepath);
++    setDetail(u"fileSize"_s, track.fileSize() > 0 ? Utils::formatFileSize(track.fileSize(), true) : QString{});
++    setDetail(u"lastModified"_s, track.lastModified() > 0 ? Utils::formatTimeMs(track.lastModified()) : QString{});
++    setDetail(u"created"_s, isLocalFile && track.createdTime() > 0 ? Utils::formatTimeMs(track.createdTime()) : QString{});
++    setDetail(u"added"_s, track.addedTime() > 0 ? Utils::formatTimeMs(track.addedTime()) : QString{});
++
++    // General.
++    setDetail(u"duration"_s, track.duration() > 0 ? Utils::msToString(track.duration()) : QString{});
++    setDetail(u"samples"_s, track.sampleFrames() > 0 ? QLocale{}.toString(qulonglong(track.sampleFrames())) : QString{});
++    setDetail(u"channels"_s, track.channels() > 0 ? QString::number(track.channels()) : QString{});
++    setDetail(u"bitDepth"_s, track.bitDepth() > 0 ? QString::number(track.bitDepth()) : QString{});
++    setDetail(u"bitrate"_s, track.bitrate() > 0 ? tr("%1 kbps").arg(track.bitrate()) : QString{});
++    setDetail(u"sampleRate"_s, track.sampleRate() > 0 ? tr("%1 Hz").arg(track.sampleRate()) : QString{});
++    setDetail(u"codec"_s, !track.codec().isEmpty() ? track.codec() : track.extension().toUpper());
++    setDetail(u"tagTypes"_s, track.tagType(u" | "_s));
++
++    refreshSections();
 +    updateCover(track);
 +}
 +
@@ -440,10 +608,10 @@ index 0000000..7b345d3
 +} // namespace Fooyin
 diff --git a/src/gui/classicdark/classicdarkwidgets.h b/src/gui/classicdark/classicdarkwidgets.h
 new file mode 100644
-index 0000000..ef33fa2
+index 0000000..74f9cf6
 --- /dev/null
 +++ b/src/gui/classicdark/classicdarkwidgets.h
-@@ -0,0 +1,87 @@
+@@ -0,0 +1,95 @@
 +/*
 + * Classic Dark widgets for fooyin.
 + *
@@ -459,6 +627,10 @@ index 0000000..ef33fa2
 +
 +#include <gui/fywidget.h>
 +
++#include <QHash>
++#include <QString>
++#include <QVector>
++
 +class QLabel;
 +class QTimer;
 +class QTreeWidget;
@@ -466,6 +638,7 @@ index 0000000..ef33fa2
 +
 +namespace Fooyin {
 +class ClassicCoverArt;
++class ClassicElidedLabel;
 +class CoverProvider;
 +class EditableLayout;
 +class MusicLibrary;
@@ -473,8 +646,9 @@ index 0000000..ef33fa2
 +class Track;
 +
 +/*!
-+ * The mockup's rail card: large rounded cover, title, artist and album, then
-+ * Format and Plays rows. Follows playback.
++ * The mockup's rail card: large rounded cover, title, artist and album, then a
++ * compact metadata / location / general listing for the playing track (the
++ * same fields the track properties panel shows). Follows playback.
 + *
 + * Layout name: ClassicNowPlayingCard
 + */
@@ -491,14 +665,16 @@ index 0000000..ef33fa2
 +private:
 +    void updateTrack(const Track& track);
 +    void updateCover(const Track& track);
++    void setDetail(const QString& key, const QString& text);
++    void refreshSections();
 +
 +    PlayerController* m_player;
 +    CoverProvider* m_cover;
 +    ClassicCoverArt* m_artwork;
 +    QLabel* m_title;
 +    QLabel* m_subtitle;
-+    QLabel* m_formatValue;
-+    QLabel* m_playsValue;
++    QHash<QString, ClassicElidedLabel*> m_details;
++    QVector<QWidget*> m_sections;
 +};
 +
 +/*!

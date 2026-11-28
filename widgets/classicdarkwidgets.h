@@ -13,6 +13,10 @@
 
 #include <gui/fywidget.h>
 
+#include <QHash>
+#include <QString>
+#include <QVector>
+
 class QLabel;
 class QTimer;
 class QTreeWidget;
@@ -20,6 +24,7 @@ class QTreeWidgetItem;
 
 namespace Fooyin {
 class ClassicCoverArt;
+class ClassicElidedLabel;
 class CoverProvider;
 class EditableLayout;
 class MusicLibrary;
@@ -27,8 +32,9 @@ class PlayerController;
 class Track;
 
 /*!
- * The mockup's rail card: large rounded cover, title, artist and album, then
- * Format and Plays rows. Follows playback.
+ * The mockup's rail card: large rounded cover, title, artist and album, then a
+ * compact metadata / location / general listing for the playing track (the
+ * same fields the track properties panel shows). Follows playback.
  *
  * Layout name: ClassicNowPlayingCard
  */
@@ -45,14 +51,16 @@ public:
 private:
     void updateTrack(const Track& track);
     void updateCover(const Track& track);
+    void setDetail(const QString& key, const QString& text);
+    void refreshSections();
 
     PlayerController* m_player;
     CoverProvider* m_cover;
     ClassicCoverArt* m_artwork;
     QLabel* m_title;
     QLabel* m_subtitle;
-    QLabel* m_formatValue;
-    QLabel* m_playsValue;
+    QHash<QString, ClassicElidedLabel*> m_details;
+    QVector<QWidget*> m_sections;
 };
 
 /*!
