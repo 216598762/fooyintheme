@@ -385,13 +385,13 @@ QProgressBar::chunk {
 
 #cdCardTitle {
     color: #F5F5F5;
-    font-size: 13px;
+    font-size: 15px;
     font-weight: 600;
 }
 
 #cdCardSubtitle {
     color: #B0B0B0;
-    font-size: 11px;
+    font-size: 12px;
 }
 
 #cdSeparator {
@@ -401,19 +401,19 @@ QProgressBar::chunk {
 
 #cdDetailHeading {
     color: #505050;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 600;
     padding-top: 2px;
 }
 
 #cdDetailLabel {
     color: #505050;
-    font-size: 11px;
+    font-size: 12px;
 }
 
 #cdDetailValue {
     color: #B0B0B0;
-    font-size: 11px;
+    font-size: 12px;
 }
 
 /* The listing lives in a scrolling viewport; neither it nor the viewport should
