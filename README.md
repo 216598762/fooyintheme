@@ -4,7 +4,11 @@ A **Base16 Classic Dark** theme, palette and pre-built layout for
 [fooyin](https://fooyin.org), packaged as a Nix flake that applies all three
 automatically — no theme import, no layout picking, no manual styling.
 
-![The Classic Dark layout running in fooyin](docs/layout.png)
+![The Classic Dark design mockup, rendered from index.html](docs/layout.png)
+
+That image is the **mockup**, not a screenshot of fooyin — see
+[Mockup vs. fooyin](#mockup-vs-fooyin) below for what carries over and what
+cannot.
 
 ## What's here
 
@@ -12,7 +16,7 @@ automatically — no theme import, no layout picking, no manual styling.
 | --- | --- | --- |
 | Palette | `theme/classic-dark.fyt` | All 25 `QPalette` roles mapped onto the scheme's 16 slots, plus a `default` font entry. Valid `fooyin-theme` v1 file, importable by hand too. |
 | Stylesheet | `theme/classic-dark.qss` | 58 rules of modern chrome — rounded inputs and buttons, pill badge tool buttons, thin scrollbars, 1 px accent splitters, rounded item-view rows, header sections, tabs, sliders. Applied at startup from `FOOYIN_STYLESHEET`. |
-| Layout | `layout/classic-dark.fyl` | Your exported layout: library tree, search bar, playlist, selection info, lyrics, artwork panel and the whole transport strip. |
+| Layout | `layout/classic-dark.fyl` | Your exported layout, with the playlist columns reordered to the mockup's Track, Title, Artist, Album, Duration: library tree, search bar, playlist, selection info, lyrics, artwork panel and the whole transport strip. |
 | Patch | `nix/patches/default-theme.patch` | Makes the theme the **default** `Theme/CustomTheme`, so a fresh profile starts on it. |
 | Flake | `flake.nix`, `nix/*.nix` | Builds fooyin with the patch, ships both theme files and the layout, and seeds the layout on first launch. |
 
@@ -122,11 +126,35 @@ status bar 44   fooyin · File Edit View Playback Layout · search / layout / se
 player bar 84   now playing · shuffle prev play next repeat + seek · love / volume
 ```
 
+## Mockup vs. fooyin
+
+`index.html` (and `docs/layout.png`) is the design target. A fooyin layout file
+only says *which widget goes where*; the widgets themselves are fixed by the
+player, and most of them are plain Qt tables and trees. So the mockup is
+richer than anything a `.fyl` plus a stylesheet can produce, and parts of it
+have no counterpart at all:
+
+| In the mockup | In fooyin 0.15.1 |
+| --- | --- |
+| Sidebar of library categories with counts (`All Music 1,284`) | `LibraryTree` — a tree of library → artist → album, no counts |
+| Card-style now-playing block above the transport bar | nothing; `PlayerControls` is a row of buttons |
+| Heart / “love” button | no love widget in 0.15.1 (a `Love` *column* exists) |
+| Uppercase `#  TITLE  ARTIST  ALBUM  TIME` headers | `QHeaderView` — the stylesheet can set colour, weight, padding, but not the text or its case |
+| Card-style selection panel with labels and values | `SelectionInfo` — a two-column Name/Value table |
+| Exact panel widths (296 / 320 px) | splitter sizes come from the exported layout's splitter state, so they are what the export recorded |
+
+What does carry over: the panel arrangement (library | playlist | selection info,
+lyrics beside artwork, transport strip along the bottom), the playlist columns,
+the Base16 palette in every widget, and the chrome — menus, inputs, scrollbars,
+headers, tabs, sliders, item rows — from `classic-dark.qss`.
+
 ## `layout.fyl` vs `classic-dark.fyl`
 
 `layout.fyl` is the untouched export, kept for reference. `layout/classic-dark.fyl`
-is the same tree with three changes: `Name` → `Classic Dark`, `ApplyTheme` →
-`false`, and the `Theme` blob dropped. Every widget node and splitter/header
+is the same tree with four changes: `Name` → `Classic Dark`, `ApplyTheme` →
+`false`, the `Theme` blob dropped, and the playlist `Columns` reordered from
+`Playing, Artist/Album, Track, Title, Duration` to the mockup's
+`Track, Title, Artist, Album, Duration`. Every widget node and splitter/header
 state blob is identical.
 
 ## Notes
