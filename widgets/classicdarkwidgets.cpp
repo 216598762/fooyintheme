@@ -11,6 +11,7 @@
 #include <core/track.h>
 #include <gui/coverprovider.h>
 #include <gui/layout/editablelayout.h>
+#include "playlist/playlistwidget.h"
 #include <utils/stringutils.h>
 #include <utils/utils.h>
 
@@ -18,6 +19,7 @@
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLineEdit>
 #include <QLocale>
 #include <QPainter>
 #include <QPainterPath>
@@ -427,6 +429,64 @@ void ClassicNowPlayingCard::updateCover(const Track& track)
 
     const int side = std::max(1, m_artwork->width());
     m_artwork->setCover(m_cover->trackCoverThumbnail(track, QSize{side, side}));
+}
+
+/* -------------------------------------------------------- playlist card */
+
+ClassicPlaylist::ClassicPlaylist(ActionManager* actionManager, PlaylistInteractor* playlistInteractor,
+                                 TrackSelectionController* selection, CoverProvider* cover, Application* core,
+                                 GuiStyleProvider* styleProvider, QWidget* parent)
+    : FyWidget{parent}
+    , m_playlist{PlaylistWidget::createMainPlaylist(actionManager, playlistInteractor, selection, cover, core,
+                                                    styleProvider, this)}
+    , m_search{new QLineEdit{this}}
+{
+    setObjectName(u"classicPlaylist"_s);
+
+    m_search->setObjectName(u"cdPlaylistSearch"_s);
+    m_search->setPlaceholderText(tr("Search library…"));
+    m_search->setClearButtonEnabled(true);
+
+    if(m_playlist) {
+        // The mockup has plain rows with a single highlight, not banded rows.
+        m_playlist->setAlternatingRowColors(false);
+        m_playlist->setObjectName(u"cdPlaylistBody"_s);
+
+        QObject::connect(m_search, &QLineEdit::textChanged, this, [this](const QString& text) {
+            if(m_playlist) {
+                m_playlist->searchEvent(SearchRequest{text});
+            }
+        });
+    }
+
+    auto* root = new QVBoxLayout{this};
+    root->setContentsMargins(12, 12, 12, 12);
+    root->setSpacing(10);
+    root->addWidget(m_search);
+    root->addWidget(m_playlist, 1);
+}
+
+QString ClassicPlaylist::name() const
+{
+    return tr("Playlist");
+}
+
+QString ClassicPlaylist::layoutName() const
+{
+    return u"ClassicPlaylist"_s;
+}
+
+void ClassicPlaylist::paintEvent(QPaintEvent* /*event*/)
+{
+    QPainter painter{this};
+    painter.setRenderHint(QPainter::Antialiasing);
+
+    // Same 12 px rounding as the rail's cover, with the content inset so nothing
+    // paints over the corners.
+    QPainterPath path;
+    path.addRoundedRect(QRectF{rect()}.adjusted(0.5, 0.5, -0.5, -0.5), CoverArtRadius, CoverArtRadius);
+    painter.fillPath(path, QColor(u"#171717"_s));
+    painter.strokePath(path, QColor(u"#292929"_s));
 }
 
 /* --------------------------------------------------- library sidebar */

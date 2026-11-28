@@ -18,18 +18,26 @@
 #include <QVector>
 
 class QLabel;
+class QLineEdit;
+class QPaintEvent;
 class QTimer;
 class QTreeWidget;
 class QTreeWidgetItem;
 
 namespace Fooyin {
+class ActionManager;
+class Application;
 class ClassicCoverArt;
 class ClassicElidedLabel;
 class CoverProvider;
 class EditableLayout;
+class GuiStyleProvider;
 class MusicLibrary;
 class PlayerController;
+class PlaylistInteractor;
+class PlaylistWidget;
 class Track;
+class TrackSelectionController;
 
 /*!
  * The mockup's rail card: large rounded cover, title, artist and album, then a
@@ -61,6 +69,33 @@ private:
     QLabel* m_subtitle;
     QHash<QString, ClassicElidedLabel*> m_details;
     QVector<QWidget*> m_sections;
+};
+
+/*!
+ * The mockup's playlist: fooyin's own playlist view (so playback, drag and drop
+ * and the context menu behave exactly as usual) under a rounded search field, in
+ * the card style of the now-playing rail.
+ *
+ * Layout name: ClassicPlaylist
+ */
+class ClassicPlaylist : public FyWidget
+{
+    Q_OBJECT
+
+public:
+    ClassicPlaylist(ActionManager* actionManager, PlaylistInteractor* playlistInteractor,
+                    TrackSelectionController* selection, CoverProvider* cover, Application* core,
+                    GuiStyleProvider* styleProvider, QWidget* parent = nullptr);
+
+    [[nodiscard]] QString name() const override;
+    [[nodiscard]] QString layoutName() const override;
+
+protected:
+    void paintEvent(QPaintEvent* event) override;
+
+private:
+    PlaylistWidget* m_playlist;
+    QLineEdit* m_search;
 };
 
 /*!

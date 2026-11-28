@@ -33,55 +33,7 @@
                                         "State": "AAAA/wAAAAEAAAACAAADjgAAAnMA/////wEAAAACAA==",
                                         "Widgets": [
                                             {
-                                                "SplitterVertical": {
-                                                    "State": "AAAA/wAAAAEAAAACAAAAIAAAA5MA/////wEAAAACAA==",
-                                                    "Widgets": [
-                                                        {
-                                                            "SearchBar": {
-                                                                "AutoSearch": true,
-                                                                "SearchMode": 0,
-                                                                "ShowAll": false,
-                                                                "Widgets": "f221117b6bc04693b7e73d708b3f95a2"
-                                                            }
-                                                        },
-                                                        {
-                                                            "Playlist": {
-                                                                "AlternatingRows": true,
-                                                                "ArtworkCornerRadius": 0,
-                                                                "ArtworkReflection": false,
-                                                                "ArtworkReflectionGap": 3,
-                                                                "ArtworkReflectionHeight": 33,
-                                                                "ArtworkReflectionOpacity": 35,
-                                                                "BackgroundBlur": 0,
-                                                                "BackgroundCoverType": 0,
-                                                                "BackgroundCustomImage": "",
-                                                                "BackgroundFadeDuration": 0,
-                                                                "BackgroundImageMode": 0,
-                                                                "BackgroundMaxSize": 0,
-                                                                "BackgroundOpacity": 40,
-                                                                "BackgroundPosition": 4,
-                                                                "BackgroundScaling": 0,
-                                                                "BackgroundTrackPreference": 0,
-                                                                "Columns": "0:2|1|2|5|7:2",
-                                                                "CustomColumns": false,
-                                                                "DoubleClickAction": 5,
-                                                                "HeaderState": "AAAAZXjaY2BgYGVgYBDBgkHiIMAIxExAzAzELCBx+3U7Al+3yu2wvwGmguy3VD10XydSDefvnAkCs0AaGf4DAQCORBkY",
-                                                                "ID": "f221117b6bc04693b7e73d708b3f95a2",
-                                                                "ImagePadding": 5,
-                                                                "ImagePaddingTop": 0,
-                                                                "MiddleClickAction": 0,
-                                                                "Preset": 0,
-                                                                "ShowHeader": true,
-                                                                "ShowScrollbar": true,
-                                                                "SingleMode": false,
-                                                                "StartPlaybackOnSend": false,
-                                                                "StickyArtwork": false,
-                                                                "StickyHeaders": false,
-                                                                "StickySubheaders": false
-                                                            }
-                                                        }
-                                                    ]
-                                                }
+                                                "ClassicPlaylist": {}
                                             },
                                             {
                                                 "Lyrics": {

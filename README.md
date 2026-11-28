@@ -18,7 +18,7 @@ cannot.
 | Stylesheet | `theme/classic-dark.qss` | 58 rules of modern chrome — rounded inputs and buttons, pill badge tool buttons, thin scrollbars, 1 px accent splitters, rounded item-view rows, header sections, tabs, sliders. Applied at startup from `FOOYIN_STYLESHEET`. |
 | Layout | `layout/classic-dark.fyl` | Your exported layout, with the playlist columns reordered to the mockup's Track, Title, Artist, Album, Duration: library tree, search bar, playlist, selection info, lyrics, artwork panel and the whole transport strip. |
 | Patch | `nix/patches/default-theme.patch` | Makes the theme the **default** `Theme/CustomTheme`, so a fresh profile starts on it. |
-| Widgets | `widgets/classicdarkwidgets.{h,cpp}` | Two real `FyWidget` subclasses the theme adds to fooyin — `ClassicLibrarySidebar` and `ClassicNowPlayingCard` — compiled in by `nix/patches/classic-dark-widgets.patch` and referenced from the layout. |
+| Widgets | `widgets/classicdarkwidgets.{h,cpp}` | Three real `FyWidget` subclasses the theme adds to fooyin — `ClassicLibrarySidebar`, `ClassicPlaylist` and `ClassicNowPlayingCard` — compiled in by `nix/patches/classic-dark-widgets.patch` and referenced from the layout. |
 | Flake | `flake.nix`, `nix/*.nix` | Builds fooyin with the patch, ships both theme files and the layout, and seeds the layout on first launch. |
 
 ## Palette
@@ -118,20 +118,22 @@ lyrics, and a now-playing rail down the right-hand side.
 ```
 status bar 44   fooyin · File Edit View Playback Layout · search / layout / settings
 ┌────────────────┬───────────────────────────────┬──────────────────┐
-│ LIBRARY        │ SearchBar                    │ Now Playing      │
-│  All Music 1284│                               │  art · title     │
-│  Artists   214 │ Playlist                      │  artist · album  │
-│  Albums    396 │  #  Title  Artist  Album Time │ ──────────────── │
-│  Genres     42 │                               │ Format           │
-│                │───────────────────────────────│ Plays            │
+│ LIBRARY        │ ⌕ Search…                     │ Now Playing      │
+│  All Music 1284│                               │  square cover    │
+│  Artists   214 │  #  Title  Artist  Album Time │  title · album   │
+│  Albums    396 │                               │ ──────────────── │
+│  Genres     42 │  (search + playlist: one card)│ METADATA         │
+│                │                               │ LOCATION         │
+│                │───────────────────────────────│ GENERAL          │
 │                │ Lyrics                        │                  │
 └────────────────┴───────────────────────────────┴──────────────────┘
 player bar 84   shuffle prev play next repeat + seek · love / volume
 ```
 
 The shipped `.fyl` keeps that shape: `ClassicLibrarySidebar` on the left, a
-vertical splitter holding the playlist (with its search bar) above `Lyrics`,
-and `ClassicNowPlayingCard` filling the right-hand column top to bottom. The
+vertical splitter holding `ClassicPlaylist` (search field and playlist in one
+rounded card) above `Lyrics`, and `ClassicNowPlayingCard` filling the right-hand
+column top to bottom. The
 transport strip is fooyin's own `PlayerControls`, `SeekBar`, `LoveControl`,
 `PlaylistControls` and `VolumeControls`.
 
@@ -139,13 +141,14 @@ transport strip is fooyin's own `PlayerControls`, `SeekBar`, `LoveControl`,
 
 `index.html` (and `docs/layout.png`) is the design target. A fooyin layout file
 only says *which widget goes where*; the widgets themselves come from the
-player. Two of the mockup's panels have no built-in equivalent, so the theme
+player. Three of the mockup's panels have no built-in equivalent, so the theme
 adds them as real widgets — see [Custom widgets](#custom-widgets). What is left
 is styling:
 
 | In the mockup | How the theme provides it |
 | --- | --- |
 | Sidebar of library categories with counts (`All Music 1,284`) | `ClassicLibrarySidebar` |
+| Rounded search field over a plain, unbanded playlist | `ClassicPlaylist` — the search field and fooyin's own playlist view in one card |
 | Card-style now-playing block with format and play count | `ClassicNowPlayingCard`, filling the right-hand rail |
 | Album art panel beside the lyrics | not in the layout — the now-playing card carries the cover instead |
 | Heart / “love” button | fooyin's own `LoveControl`, placed in the transport strip |
@@ -162,6 +165,7 @@ rather than faked with styling:
 
 | Widget | Layout name | Shows |
 | --- | --- | --- |
+| Playlist | `ClassicPlaylist` | Rounded card with a search field on top and fooyin's playlist view below it: plain rows, no banding, one selection highlight |
 | Library Sidebar | `ClassicLibrarySidebar` | `LIBRARY` heading, then a tree of All Music and the Artists / Albums / Genres categories, with a count per category and per value |
 | Now Playing Card | `ClassicNowPlayingCard` | A square rounded cover that fills the panel width, inset by the card's margin, then title, artist · album and the playing track's metadata / location / general values under small muted headings |
 
@@ -172,6 +176,7 @@ registers them next to the built-in widgets in `Widgets::registerWidgets()`:
 
 ```cpp
 provider->registerWidget(u"ClassicNowPlayingCard"_s, …, tr("Now Playing"));
+provider->registerWidget(u"ClassicPlaylist"_s, …, tr("Playlist Card"));
 provider->registerWidget(u"ClassicLibrarySidebar"_s, …, tr("Library Sidebar"));
 ```
 
@@ -181,6 +186,9 @@ widget**, and a `.fyl` refers to them by that name. `layout/classic-dark.fyl`
 does exactly that:
 
 - `ClassicLibrarySidebar` is the left column, where `LibraryTree` used to be.
+- `ClassicPlaylist` replaces the layout's separate `SearchBar` + `Playlist` pair:
+  the search field and the playlist share one card, and the field filters the
+  playlist through the widget's own search handling.
 - `ClassicNowPlayingCard` is the third child of the main splitter, so it runs
   the full height of the window on the right — the place the old
   `SelectionInfo` and then `ArtworkPanel` occupied. `ArtworkPanel` is gone, and

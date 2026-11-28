@@ -425,6 +425,49 @@ QProgressBar::chunk {
     border: none;
 }
 
+/* The playlist card: rounded frame painted by the widget, so the view, header
+   and search field all stay transparent, rows are plain (no banding) and only
+   the selection is highlighted. */
+#cdPlaylistBody,
+#PlaylistView {
+    background: transparent;
+    border: none;
+    alternate-background-color: transparent;
+    font-size: 13px;
+}
+
+#PlaylistView::item {
+    color: #B0B0B0;
+    padding: 5px 6px;
+}
+
+#PlaylistView::item:selected {
+    background-color: #6A9FB5;
+    color: #101010;
+}
+
+#cdPlaylistBody QHeaderView::section {
+    background: transparent;
+    color: #505050;
+    font-size: 12px;
+    border: none;
+    border-bottom: 1px solid #292929;
+    padding: 4px 6px;
+}
+
+#cdPlaylistSearch {
+    background-color: #202020;
+    border: 1px solid #292929;
+    border-radius: 12px;
+    padding: 7px 12px;
+    color: #D0D0D0;
+    font-size: 13px;
+}
+
+#cdPlaylistSearch:focus {
+    border-color: #505050;
+}
+
 #classicLibrarySidebar {
     background-color: #151515;
 }

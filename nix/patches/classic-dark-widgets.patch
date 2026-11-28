@@ -12,10 +12,10 @@ index 938ee7a..41fad5c 100644
      widgets/editabletabbar.cpp
 diff --git a/src/gui/classicdark/classicdarkwidgets.cpp b/src/gui/classicdark/classicdarkwidgets.cpp
 new file mode 100644
-index 0000000..366f5ca
+index 0000000..d37d97f
 --- /dev/null
 +++ b/src/gui/classicdark/classicdarkwidgets.cpp
-@@ -0,0 +1,590 @@
+@@ -0,0 +1,650 @@
 +/*
 + * Classic Dark widgets for fooyin.
 + *
@@ -29,6 +29,7 @@ index 0000000..366f5ca
 +#include <core/track.h>
 +#include <gui/coverprovider.h>
 +#include <gui/layout/editablelayout.h>
++#include "playlist/playlistwidget.h"
 +#include <utils/stringutils.h>
 +#include <utils/utils.h>
 +
@@ -36,6 +37,7 @@ index 0000000..366f5ca
 +#include <QFrame>
 +#include <QHBoxLayout>
 +#include <QLabel>
++#include <QLineEdit>
 +#include <QLocale>
 +#include <QPainter>
 +#include <QPainterPath>
@@ -447,6 +449,64 @@ index 0000000..366f5ca
 +    m_artwork->setCover(m_cover->trackCoverThumbnail(track, QSize{side, side}));
 +}
 +
++/* -------------------------------------------------------- playlist card */
++
++ClassicPlaylist::ClassicPlaylist(ActionManager* actionManager, PlaylistInteractor* playlistInteractor,
++                                 TrackSelectionController* selection, CoverProvider* cover, Application* core,
++                                 GuiStyleProvider* styleProvider, QWidget* parent)
++    : FyWidget{parent}
++    , m_playlist{PlaylistWidget::createMainPlaylist(actionManager, playlistInteractor, selection, cover, core,
++                                                    styleProvider, this)}
++    , m_search{new QLineEdit{this}}
++{
++    setObjectName(u"classicPlaylist"_s);
++
++    m_search->setObjectName(u"cdPlaylistSearch"_s);
++    m_search->setPlaceholderText(tr("Search library…"));
++    m_search->setClearButtonEnabled(true);
++
++    if(m_playlist) {
++        // The mockup has plain rows with a single highlight, not banded rows.
++        m_playlist->setAlternatingRowColors(false);
++        m_playlist->setObjectName(u"cdPlaylistBody"_s);
++
++        QObject::connect(m_search, &QLineEdit::textChanged, this, [this](const QString& text) {
++            if(m_playlist) {
++                m_playlist->searchEvent(SearchRequest{text});
++            }
++        });
++    }
++
++    auto* root = new QVBoxLayout{this};
++    root->setContentsMargins(12, 12, 12, 12);
++    root->setSpacing(10);
++    root->addWidget(m_search);
++    root->addWidget(m_playlist, 1);
++}
++
++QString ClassicPlaylist::name() const
++{
++    return tr("Playlist");
++}
++
++QString ClassicPlaylist::layoutName() const
++{
++    return u"ClassicPlaylist"_s;
++}
++
++void ClassicPlaylist::paintEvent(QPaintEvent* /*event*/)
++{
++    QPainter painter{this};
++    painter.setRenderHint(QPainter::Antialiasing);
++
++    // Same 12 px rounding as the rail's cover, with the content inset so nothing
++    // paints over the corners.
++    QPainterPath path;
++    path.addRoundedRect(QRectF{rect()}.adjusted(0.5, 0.5, -0.5, -0.5), CoverArtRadius, CoverArtRadius);
++    painter.fillPath(path, QColor(u"#171717"_s));
++    painter.strokePath(path, QColor(u"#292929"_s));
++}
++
 +/* --------------------------------------------------- library sidebar */
 +
 +ClassicLibrarySidebar::ClassicLibrarySidebar(MusicLibrary* library, EditableLayout* layout, QWidget* parent)
@@ -608,10 +668,10 @@ index 0000000..366f5ca
 +} // namespace Fooyin
 diff --git a/src/gui/classicdark/classicdarkwidgets.h b/src/gui/classicdark/classicdarkwidgets.h
 new file mode 100644
-index 0000000..74f9cf6
+index 0000000..73368d1
 --- /dev/null
 +++ b/src/gui/classicdark/classicdarkwidgets.h
-@@ -0,0 +1,95 @@
+@@ -0,0 +1,130 @@
 +/*
 + * Classic Dark widgets for fooyin.
 + *
@@ -632,18 +692,26 @@ index 0000000..74f9cf6
 +#include <QVector>
 +
 +class QLabel;
++class QLineEdit;
++class QPaintEvent;
 +class QTimer;
 +class QTreeWidget;
 +class QTreeWidgetItem;
 +
 +namespace Fooyin {
++class ActionManager;
++class Application;
 +class ClassicCoverArt;
 +class ClassicElidedLabel;
 +class CoverProvider;
 +class EditableLayout;
++class GuiStyleProvider;
 +class MusicLibrary;
 +class PlayerController;
++class PlaylistInteractor;
++class PlaylistWidget;
 +class Track;
++class TrackSelectionController;
 +
 +/*!
 + * The mockup's rail card: large rounded cover, title, artist and album, then a
@@ -678,6 +746,33 @@ index 0000000..74f9cf6
 +};
 +
 +/*!
++ * The mockup's playlist: fooyin's own playlist view (so playback, drag and drop
++ * and the context menu behave exactly as usual) under a rounded search field, in
++ * the card style of the now-playing rail.
++ *
++ * Layout name: ClassicPlaylist
++ */
++class ClassicPlaylist : public FyWidget
++{
++    Q_OBJECT
++
++public:
++    ClassicPlaylist(ActionManager* actionManager, PlaylistInteractor* playlistInteractor,
++                    TrackSelectionController* selection, CoverProvider* cover, Application* core,
++                    GuiStyleProvider* styleProvider, QWidget* parent = nullptr);
++
++    [[nodiscard]] QString name() const override;
++    [[nodiscard]] QString layoutName() const override;
++
++protected:
++    void paintEvent(QPaintEvent* event) override;
++
++private:
++    PlaylistWidget* m_playlist;
++    QLineEdit* m_search;
++};
++
++/*!
 + * The mockup's library sidebar: All Music / Artists / Albums / Genres with
 + * counts down the right-hand side, each category expanding into its values.
 + * Clicking a value filters every searchable widget in the layout (the playlist)
@@ -708,7 +803,7 @@ index 0000000..74f9cf6
 +};
 +} // namespace Fooyin
 diff --git a/src/gui/widgets.cpp b/src/gui/widgets.cpp
-index 3660188..a4cbbc3 100644
+index 3660188..0be309e 100644
 --- a/src/gui/widgets.cpp
 +++ b/src/gui/widgets.cpp
 @@ -22,6 +22,7 @@
@@ -719,10 +814,18 @@ index 3660188..a4cbbc3 100644
  #include "contextmenuids.h"
  #include "controls/commandbutton.h"
  #include "controls/dspchainselector.h"
-@@ -375,6 +376,16 @@ void Widgets::registerWidgets()
+@@ -375,6 +376,24 @@ void Widgets::registerWidgets()
          },
          tr("Selection Info"));
  
++    provider->registerWidget(
++        u"ClassicPlaylist"_s,
++        [this]() {
++            return new ClassicPlaylist(m_gui->actionManager(), m_playlistInteractor, m_gui->trackSelection(),
++                                       m_coverProvider, m_core, m_styleProvider, m_window);
++        },
++        tr("Playlist Card"));
++
 +    provider->registerWidget(
 +        u"ClassicNowPlayingCard"_s,
 +        [this]() { return new ClassicNowPlayingCard(m_core->playerController(), m_coverProvider, m_window); },
