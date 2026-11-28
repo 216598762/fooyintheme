@@ -1,9 +1,15 @@
 #!/usr/bin/env bash
-# Install the Classic Dark layout, make it fooyin's active layout once, then
-# start the patched fooyin with the Classic Dark stylesheet.
+# Install the Classic Dark layout, reset fooyin's state when this is a new
+# build, then start the patched fooyin with the layout and stylesheet named in
+# the environment.
 #
 # Run with FOOYIN_CLASSIC_DARK_DEBUG=1 to see what this script resolved.
 set -u
+
+if [ -z "${HOME:-}" ]; then
+  printf 'fooyin-classic-dark: HOME is not set\n' >&2
+  exit 1
+fi
 
 config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
 state_home="${XDG_STATE_HOME:-$HOME/.local/state}"
@@ -12,14 +18,12 @@ state_home="${XDG_STATE_HOME:-$HOME/.local/state}"
 layouts_dir="$config_home/fooyin/layouts"
 layout_file="$layouts_dir/classic-dark.fyl"
 
-# The active layout name is Interface/ActiveLayout in fooyin.state.
+# fooyin keeps every setting in <state>/fooyin/fooyin.state; the library and the
+# playlists live in the data directory, not here.
 state_dir="$state_home/fooyin"
-state_file="$state_dir/fooyin.state"
 
-# Written once the layout has been activated, so that choosing another layout
-# in fooyin's Layout menu is not overwritten on the next launch. Delete it to
-# have Classic Dark activated again.
-marker="$state_dir/classic-dark-applied"
+# Outside state_dir, because state_dir is what a new build removes.
+build_stamp="$state_home/fooyin-classic-dark.build"
 
 warn() { printf 'fooyin-classic-dark: %s\n' "$*" >&2; }
 debug() { if [ -n "${FOOYIN_CLASSIC_DARK_DEBUG:-}" ]; then warn "$*"; fi; return 0; }
@@ -27,56 +31,89 @@ debug() { if [ -n "${FOOYIN_CLASSIC_DARK_DEBUG:-}" ]; then warn "$*"; fi; return
 debug "config dir: $config_home"
 debug "state dir:  $state_home"
 
-if ! mkdir -p "$layouts_dir"; then
-  warn "cannot create $layouts_dir - check that it is not a read-only symlink"
-elif [ ! -e "$layout_file" ]; then
-  if cp "@layoutFile@" "$layout_file"; then
-    debug "installed $layout_file"
-  else
-    warn "cannot write $layout_file - the layout will not be installed"
-  fi
-fi
-debug "layout file: $layout_file ($(if [ -e "$layout_file" ]; then echo present; else echo missing; fi))"
+# A rebuilt package gets a fresh state once, so a profile made before the theme
+# existed still picks up its layout and palette. The stamp means this happens
+# once per build rather than on every launch, so settings made afterwards last.
+reset_state_for_build() {
+  build="@buildId@"
 
-# A state file naming a layout that does not exist makes fooyin fall back to its
-# built-in layout without saying so, which is why this is written once by us
-# rather than relying on the setting being unset.
-if [ -e "$layout_file" ] && [ ! -e "$marker" ] && mkdir -p "$state_dir"; then
-  if [ -r "$state_file" ] || [ ! -e "$state_file" ]; then
-    tmp="$(mktemp "$state_dir/.fooyin.state.XXXXXX")" || tmp=""
-    if [ -n "$tmp" ]; then
-      if [ -f "$state_file" ]; then
-        # Replace ActiveLayout wherever it is, inserting it into [Interface].
-        awk '
-          /^\[/ {
-            if ($0 == "[Interface]") {
-              print
-              if (!seen) { print "ActiveLayout=Classic Dark"; seen = 1 }
-              next
-            }
-          }
-          /^ActiveLayout=/ { next }
-          { print }
-          END {
-            if (!seen) { print ""; print "[Interface]"; print "ActiveLayout=Classic Dark" }
-          }
-        ' "$state_file" >"$tmp" || { rm -f "$tmp"; tmp=""; }
-      else
-        printf '[Interface]\nActiveLayout=Classic Dark\n' >"$tmp"
-      fi
-      if [ -n "$tmp" ] && mv -f "$tmp" "$state_file"; then
-        : >"$marker"
-        debug "active layout: Classic Dark"
-      elif [ -n "$tmp" ]; then
-        rm -f "$tmp"
-      fi
-    fi
-  else
-    warn "cannot read $state_file - leaving the active layout alone"
+  case "$state_dir" in
+    "" | / | "$HOME" | "$HOME/")
+      warn "refusing to reset $state_dir"
+      return 0
+      ;;
+  esac
+
+  if [ -f "$build_stamp" ] && [ "$(cat "$build_stamp" 2>/dev/null)" = "$build" ]; then
+    debug "state: kept (build $build)"
+    return 0
   fi
-elif [ -e "$marker" ]; then
-  debug "active layout: left alone (already applied once)"
-fi
+
+  if [ -d "$state_dir" ]; then
+    debug "state: resetting $state_dir for build $build"
+    if ! rm -rf "$state_dir"; then
+      warn "cannot reset $state_dir - choose the Classic Dark layout by hand"
+      return 0
+    fi
+  fi
+
+  if mkdir -p "$state_home"; then
+    printf '%s\n' "$build" >"$build_stamp" 2>/dev/null || true
+  fi
+}
+
+# A layout is also a file the user may have edited, so a newer shipped copy
+# replaces the installed one only while that file is still the copy we wrote.
+# The stamp records what was written; an install from an older launcher has no
+# stamp and is treated as ours once, so an upgrade still gets the new layout.
+layout_stamp="$layouts_dir/.classic-dark.fyl.sha256"
+
+sha_of() { sha256sum "$1" 2>/dev/null | cut -d' ' -f1; }
+
+install_layout() {
+  if ! mkdir -p "$layouts_dir"; then
+    warn "cannot create $layouts_dir - check that it is not a read-only symlink"
+    return 0
+  fi
+
+  shipped_sha="$(sha_of "@layoutFile@")"
+  installed_sha="$(sha_of "$layout_file")"
+  recorded_sha="$(cat "$layout_stamp" 2>/dev/null || true)"
+
+  if [ -z "$installed_sha" ]; then
+    if cp "@layoutFile@" "$layout_file"; then
+      debug "installed $layout_file"
+    else
+      warn "cannot write $layout_file - the layout will not be installed"
+    fi
+  elif [ -n "$shipped_sha" ] && [ "$installed_sha" != "$shipped_sha" ] \
+    && { [ -z "$recorded_sha" ] || [ "$recorded_sha" = "$installed_sha" ]; }; then
+    if cp "@layoutFile@" "$layout_file"; then
+      debug "updated $layout_file to the shipped layout"
+    else
+      warn "cannot update $layout_file - keeping the installed layout"
+    fi
+  elif [ "$installed_sha" != "$shipped_sha" ]; then
+    debug "kept the edited $layout_file"
+  fi
+
+  # Only a file that matches the package is ours; recording an edited file
+  # would make the next launch overwrite the user's changes.
+  if [ -n "$shipped_sha" ] && [ "$(sha_of "$layout_file")" = "$shipped_sha" ]; then
+    printf '%s\n' "$shipped_sha" >"$layout_stamp" 2>/dev/null || true
+  fi
+
+  debug "layout file: $layout_file ($(if [ -e "$layout_file" ]; then echo present; else echo missing; fi))"
+}
+
+reset_state_for_build
+install_layout
+
+# The active layout is a fooyin setting, normally written into fooyin.state. The
+# patched player reads it from the environment when the state has no layout of
+# its own, which is exactly the case after a reset. Picking another layout in
+# fooyin stores that instead, so the variable never overrides a choice.
+export FOOYIN_ACTIVE_LAYOUT="${FOOYIN_ACTIVE_LAYOUT:-Classic Dark}"
 
 # The stylesheet cannot be passed as "-stylesheet <file>": fooyin parses argv
 # with getopt_long before QApplication exists, which turns that into the short
@@ -90,6 +127,7 @@ export FOOYIN_STYLESHEET="${FOOYIN_STYLESHEET:-$stylesheet}"
 # Fusion is the widget style that honours a custom palette.
 export QT_STYLE_OVERRIDE="${QT_STYLE_OVERRIDE:-fusion}"
 
+debug "active layout: $FOOYIN_ACTIVE_LAYOUT"
 debug "stylesheet: $FOOYIN_STYLESHEET"
 debug "exec: @fooyinBin@"
 

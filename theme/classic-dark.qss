@@ -60,6 +60,66 @@ QToolTip {
     padding: 5px 8px;
 }
 
+/* ---- title bar ------------------------------------------------- */
+
+QToolBar#MenuToolbar {
+    background-color: #1A1A1A;
+    border: none;
+    border-bottom: 1px solid #292929;
+    padding: 4px 12px;
+    spacing: 4px;
+}
+
+QToolBar#MenuToolbar::handle {
+    image: none;
+    width: 0px;
+}
+
+QToolBar#MenuToolbar QMenuBar {
+    background: transparent;
+    border: none;
+}
+
+QToolBar#MenuToolbar QMenuBar::item {
+    background: transparent;
+    color: #D0D0D0;
+    font-size: 12px;
+    padding: 6px 9px;
+    margin: 0 2px;
+    border-radius: 6px;
+}
+
+QToolBar#MenuToolbar QMenuBar::item:selected {
+    background-color: #303030;
+    color: #F5F5F5;
+}
+
+QToolBar#MenuToolbar QMenuBar::item:pressed {
+    background-color: #303030;
+}
+
+#classicBrandName {
+    color: #F5F5F5;
+    font-size: 13px;
+    font-weight: 600;
+    padding-left: 8px;
+}
+
+QToolBar#MenuToolbar QToolButton {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    padding: 5px;
+}
+
+QToolBar#MenuToolbar QToolButton:hover {
+    background-color: #303030;
+}
+
+QToolBar#MenuToolbar QToolButton:checked {
+    background-color: #6A9FB5;
+}
+
 /* ---- inputs ---------------------------------------------------- */
 
 QLineEdit,

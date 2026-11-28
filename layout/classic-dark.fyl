@@ -12,15 +12,11 @@
         {
             "SplitterVertical": {
                 "Locked": [
-                    true,
                     false,
                     true
                 ],
-                "State": "AAAA/wAAAAEAAAADAAAAGAAAAtwAAAAcAP////8BAAAAAgA=",
+                "State": "AAAA/wAAAAEAAAACAAAC3AAAABwA/////wEAAAACAA==",
                 "Widgets": [
-                    {
-                        "StatusBar": {}
-                    },
                     {
                         "SplitterHorizontal": {
                             "State": "AAAA/wAAAAEAAAADAAACKAAABzoAAAJ2AP////8BAAAAAQA=",

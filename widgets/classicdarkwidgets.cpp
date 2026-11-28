@@ -10,18 +10,23 @@
 #include <core/player/playercontroller.h>
 #include <core/track.h>
 #include <gui/coverprovider.h>
+#include <gui/guiconstants.h>
 #include <gui/guisettings.h>
 #include <gui/guistyleprovider.h>
 #include <gui/guiutils.h>
+#include <gui/iconloader.h>
 #include <gui/internalguisettings.h>
 #include "librarytree/librarytreeview.h"
 #include "librarytree/librarytreewidget.h"
 #include "playlist/playlistview.h"
 #include "playlist/playlistwidget.h"
+#include <utils/actions/actionmanager.h>
+#include <utils/actions/command.h>
 #include <utils/settings/settingsmanager.h>
 #include <utils/stringutils.h>
 #include <utils/utils.h>
 
+#include <QAction>
 #include <QDir>
 #include <QEvent>
 #include <QFrame>
@@ -29,6 +34,7 @@
 #include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
+#include <QLinearGradient>
 #include <QLocale>
 #include <QPainter>
 #include <QPainterPath>
@@ -39,6 +45,8 @@
 #include <QStringList>
 #include <QStyleOptionViewItem>
 #include <QTimer>
+#include <QToolBar>
+#include <QToolButton>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -131,7 +139,155 @@ QString scrollBarStyle(bool visible)
     )"_s.arg(handle, visible ? u"#7D7D7D"_s : handle);
 }
 
+//: The brand tile from the mockup: a rounded square in the theme's accent
+//: gradient with a white note mark. Painted rather than loaded so it keeps its
+//: shape at any size and stays legible on the gradient.
+class ClassicBrandMark : public QWidget
+{
+public:
+    explicit ClassicBrandMark(QWidget* parent = nullptr)
+        : QWidget{parent}
+    {
+        setObjectName(u"classicBrandMark"_s);
+        setFixedSize(26, 26);
+    }
+
+    [[nodiscard]] QSize sizeHint() const override { return {26, 26}; }
+
+protected:
+    void paintEvent(QPaintEvent* /*event*/) override
+    {
+        QPainter painter{this};
+        painter.setRenderHint(QPainter::Antialiasing);
+
+        QLinearGradient gradient(0, 0, width(), height());
+        gradient.setColorAt(0.0, QColor{u"#75B5AA"_s});
+        gradient.setColorAt(1.0, QColor{u"#AA759F"_s});
+
+        QPainterPath tile;
+        tile.addRoundedRect(QRectF{rect()}.adjusted(0.5, 0.5, -0.5, -0.5), 7, 7);
+        painter.fillPath(tile, gradient);
+
+        const QColor mark{u"#F5F5F5"_s};
+        const qreal headX = width() * 0.30;
+        const qreal headY = height() * 0.69;
+        const qreal stemX = headX + width() * 0.105;
+
+        painter.setPen(QPen{mark, 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin});
+        painter.setBrush(mark);
+        painter.drawEllipse(QPointF{headX, headY}, width() * 0.11, height() * 0.095);
+        painter.drawLine(QPointF{stemX, headY}, QPointF{stemX, height() * 0.27});
+
+        QPainterPath flag;
+        flag.moveTo(stemX, height() * 0.27);
+        flag.cubicTo(width() * 0.52, height() * 0.30, width() * 0.66, height() * 0.40, width() * 0.64,
+                     height() * 0.54);
+        flag.cubicTo(width() * 0.58, height() * 0.41, width() * 0.46, height() * 0.38, stemX,
+                     height() * 0.38);
+        flag.closeSubpath();
+        painter.fillPath(flag, mark);
+    }
+};
+
+QWidget* createClassicBrand(QWidget* parent)
+{
+    auto* brand = new QWidget{parent};
+    brand->setObjectName(u"classicBrand"_s);
+    brand->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
+
+    auto* layout = new QHBoxLayout{brand};
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
+    layout->addWidget(new ClassicBrandMark{brand}, 0, Qt::AlignVCenter);
+
+    auto* name = makeLabel(brand, u"classicBrandName"_s);
+    name->setText(u"fooyin"_s);
+    layout->addWidget(name, 0, Qt::AlignVCenter);
+
+    return brand;
+}
+
+//: An empty widget with an expanding policy: QToolBarLayout gives it the
+//: toolbar's spare width, so the items on either side move apart.
+QWidget* createClassicSpacer(QWidget* parent)
+{
+    auto* spacer = new QWidget{parent};
+    spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+
+    return spacer;
+}
+
+QWidget* createClassicTitleIcons(ActionManager* actionManager, QWidget* parent)
+{
+    auto* icons = new QWidget{parent};
+    icons->setObjectName(u"classicTitleIcons"_s);
+    icons->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
+
+    auto* layout = new QHBoxLayout{icons};
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(2);
+
+    const auto addButton = [&](const auto& commandId, const char* iconName) {
+        auto* button = new QToolButton{icons};
+        button->setObjectName(u"classicTitleButton"_s);
+        button->setAutoRaise(true);
+        button->setIconSize(QSize{16, 16});
+        button->setToolButtonStyle(Qt::ToolButtonIconOnly);
+
+        if(auto* command = actionManager->command(commandId)) {
+            auto* action = command->action();
+            // The bar is icon-only, so an action without an icon gets the theme
+            // icon for both the button and its menu entry.
+            if(action->icon().isNull()) {
+                Gui::setThemeIcon(action, iconName);
+            }
+            button->setDefaultAction(action);
+        }
+        else {
+            Gui::setThemeIcon(button, iconName);
+        }
+
+        layout->addWidget(button, 0, Qt::AlignVCenter);
+    };
+
+    addButton(Constants::Actions::SearchPlaylist, Constants::Icons::Search);
+    addButton(Constants::Actions::LayoutEditing, Constants::Icons::LayoutEditing);
+    addButton(Constants::Actions::Settings, Constants::Icons::Settings);
+
+    return icons;
+}
+
 } // namespace
+
+void applyClassicTitleBar(QToolBar* toolbar, QAction* menuAction, ActionManager* actionManager)
+{
+    if(!toolbar || !menuAction || !actionManager) {
+        return;
+    }
+
+    // The menu bar keeps its own toolbar item: the item's widget action owns the
+    // bar, so moving it into another layout and removing the action would hide
+    // it, detach it from every parent, and leave the action pointing at it.
+    // A floor rather than a fixed height: the mockup's 44 px, but the bar can
+    // still grow if a style or font needs more room than that.
+    toolbar->setMinimumHeight(44);
+    toolbar->setFloatable(false);
+    toolbar->setMovable(false);
+    // A toolbar that is allowed in another area could be dragged there when
+    // toolbars are unlocked; the title bar belongs to the top row only.
+    toolbar->setAllowedAreas(Qt::TopToolBarArea);
+    toolbar->setIconSize(QSize{16, 16});
+    toolbar->setToolButtonStyle(Qt::ToolButtonIconOnly);
+
+    // Brand and a spacer before the menu bar's item, a matching spacer and the
+    // quick actions after it: the two spacers share the spare width, which
+    // centres the menus between the brand and the buttons.
+    toolbar->insertWidget(menuAction, createClassicBrand(toolbar));
+    toolbar->insertWidget(menuAction, createClassicSpacer(toolbar));
+    toolbar->addWidget(createClassicSpacer(toolbar));
+    toolbar->addWidget(createClassicTitleIcons(actionManager, toolbar));
+}
+
 
 /* --------------------------------------------------------- cover art */
 

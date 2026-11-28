@@ -16,11 +16,17 @@ let
       ];
   });
 
+  # Changes whenever the player, the stylesheet or the layout does, so the
+  # launcher can tell a rebuilt package from the one whose state is on disk.
+  buildId = builtins.substring 0 16 (
+    builtins.hashString "sha256" "${patched}${theme}${layout}"
+  );
+
   launcher = replaceVars ./launch.sh {
-    src = ./launch.sh;
     fooyinBin = "${patched}/bin/fooyin";
     qss = "${theme}/share/fooyin/themes/classic-dark.qss";
     layoutFile = "${layout}/share/fooyin/layouts/classic-dark.fyl";
+    inherit buildId;
   };
 in
 runCommand "fooyin-classic-dark-${patched.version}"

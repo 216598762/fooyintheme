@@ -17,6 +17,7 @@
 #include <QString>
 #include <QVector>
 
+class QAction;
 class QEvent;
 class QJsonObject;
 class QLabel;
@@ -26,6 +27,7 @@ class QPalette;
 class QScrollBar;
 class QStyle;
 class QTimer;
+class QToolBar;
 
 namespace Fooyin {
 class ActionManager;
@@ -147,4 +149,13 @@ private:
     LibraryTreeWidget* m_tree;
     LibraryTreeView* m_view;
 };
+
+/*!
+ * Applies the mockup's title bar to fooyin's menu toolbar: the rounded brand
+ * mark and wordmark on the left, fooyin's own menu bar centred between two
+ * expanding spacers, and the search / layout-editing / settings buttons on the
+ * right. The menu bar stays the toolbar's own item, so its widget action keeps
+ * ownership of it.
+ */
+void applyClassicTitleBar(QToolBar* toolbar, QAction* menuAction, ActionManager* actionManager);
 } // namespace Fooyin

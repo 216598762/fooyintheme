@@ -1,7 +1,7 @@
 # fooyin-theme — Classic Dark (Base16)
 
 A **Base16 Classic Dark** theme, palette and pre-built layout for
-[fooyin](https://fooyin.org), packaged as a Nix flake that applies all three
+[fooyin](https://fooyin.org), packaged as a Nix flake that applies all of it
 automatically — no theme import, no layout picking, no manual styling.
 
 ![The Classic Dark design mockup, rendered from index.html](docs/layout.png)
@@ -15,10 +15,10 @@ cannot.
 | Piece | File | What it does |
 | --- | --- | --- |
 | Palette | `theme/classic-dark.fyt` | All 25 `QPalette` roles mapped onto the scheme's 16 slots, plus a `default` font entry. Valid `fooyin-theme` v1 file, importable by hand too. |
-| Stylesheet | `theme/classic-dark.qss` | 58 rules of modern chrome — rounded inputs and buttons, pill badge tool buttons, thin scrollbars, 1 px accent splitters, rounded item-view rows, header sections, tabs, sliders. Applied at startup from `FOOYIN_STYLESHEET`. |
-| Layout | `layout/classic-dark.fyl` | Your exported layout, with the playlist columns reordered to the mockup's Track, Title, Artist, Album, Duration: library tree, search bar, playlist, selection info, lyrics, artwork panel and the whole transport strip. |
+| Stylesheet | `theme/classic-dark.qss` | The chrome — rounded inputs and buttons, pill badge tool buttons, thin scrollbars, 1 px accent splitters, rounded item-view rows, header sections, tabs, sliders and the title bar. Applied at startup from `FOOYIN_STYLESHEET`. |
+| Layout | `layout/classic-dark.fyl` | Your exported layout, with the playlist columns reordered to the mockup's Track, Title, Artist, Album, Duration and its status bar removed: library sidebar, playlist card over the lyrics, now-playing card and the transport strip. |
 | Patch | `nix/patches/default-theme.patch` | Makes the theme the **default** `Theme/CustomTheme`, so a fresh profile starts on it. |
-| Widgets | `widgets/classicdarkwidgets.{h,cpp}` | Three real `FyWidget` subclasses the theme adds to fooyin — `ClassicLibrarySidebar`, `ClassicPlaylist` and `ClassicNowPlayingCard` — compiled in by `nix/patches/classic-dark-widgets.patch` and referenced from the layout. |
+| Widgets | `widgets/classicdarkwidgets.{h,cpp}` | Three real `FyWidget` subclasses the theme adds to fooyin — `ClassicLibrarySidebar`, `ClassicPlaylist` and `ClassicNowPlayingCard` — plus the title bar it builds around fooyin's own menu bar. Compiled in by `nix/patches/classic-dark-widgets.patch`. |
 | Flake | `flake.nix`, `nix/*.nix` | Builds fooyin with the patch, ships both theme files and the layout, and seeds the layout on first launch. |
 
 ## Palette
@@ -94,16 +94,30 @@ run `nix flake update` to move it.
    option bundle `-s -t …` and the launch aborts with *Only one player option
    can be used at a time.* Fusion is the widget style that honours custom
    palettes.
-3. **Widgets** — `nix/patches/classic-dark-widgets.patch` compiles the two
-   custom widgets into the player and registers them, which is what lets the
-   layout name them. See [Custom widgets](#custom-widgets).
+3. **Widgets and title bar** — `nix/patches/classic-dark-widgets.patch`
+   compiles the three custom widgets into the player and registers them, which
+   is what lets the layout name them, and rebuilds the window's menu strip as
+   the mockup's title bar. See [Custom widgets](#custom-widgets) and
+   [Title bar](#title-bar).
 4. **Layout** — `nix/launch.sh` copies `classic-dark.fyl` into
-   `~/.config/fooyin/layouts/` (fooyin scans that directory) and writes
-   `Interface/ActiveLayout=Classic Dark` into
-   `~/.local/state/fooyin/fooyin.state`. That happens **once**: the launcher
-   drops a `classic-dark-applied` marker next to the state file, so a layout
-   you pick later in the Layout menu survives the next launch. Delete the
-   marker to have the layout re-applied.
+   `~/.config/fooyin/layouts/` (fooyin scans that directory) and names it in
+   `FOOYIN_ACTIVE_LAYOUT`. The patched player reads that variable only while
+   `Interface/ActiveLayout` is unset, so it seeds a fresh profile without
+   overriding a layout you pick afterwards, and nothing is written into
+   `fooyin.state`.
+
+   The installed file is refreshed when a build ships a different
+   `classic-dark.fyl`. A `.classic-dark.fyl.sha256` stamp next to it records
+   what the launcher wrote, so a file that still matches the stamp — or that
+   came from an older launcher without one — is replaced, while a layout you
+   edited in fooyin no longer matches and is kept.
+5. **State reset** — the first launch of a **new build** deletes
+   `~/.local/state/fooyin` once, so a profile created before the theme existed
+   still picks up its layout and palette. A
+   `~/.local/state/fooyin-classic-dark.build` stamp records which build the
+   state belongs to, so later launches keep your settings. Only fooyin's
+   settings are reset: the library, playlists and cache live in the data
+   directory and are untouched.
 
 The shipped layout has `ApplyTheme` set to `false` and its embedded `Theme`
 blob removed — otherwise loading the export would overwrite the Base16 palette,
@@ -116,7 +130,7 @@ splitter tree: a library sidebar, a flexible centre with the playlist over the
 lyrics, and a now-playing rail down the right-hand side.
 
 ```
-status bar 44   fooyin · File Edit View Playback Layout · search / layout / settings
+title bar 44    fooyin · File Edit View Layout Playback Library Help · search / layout / settings
 ┌────────────────┬───────────────────────────────┬──────────────────┐
 │ LIBRARY        │ ⌕ Search…                     │ Now Playing      │
 │  All Music 1284│                               │  square cover    │
@@ -129,6 +143,11 @@ status bar 44   fooyin · File Edit View Playback Layout · search / layout / se
 └────────────────┴───────────────────────────────┴──────────────────┘
 player bar 84   shuffle prev play next repeat + seek · love / volume
 ```
+
+The top strip is window chrome, not part of the layout file: the title bar is
+built around fooyin's own menu bar, so it stays put whatever layout is active.
+The mockup has no status line, so the shipped `.fyl` no longer places a
+`StatusBar` panel either.
 
 The shipped `.fyl` keeps that shape: `ClassicLibrarySidebar` on the left, a
 vertical splitter holding `ClassicPlaylist` (search field and playlist in one
@@ -152,11 +171,13 @@ is styling:
 | Card-style now-playing block with format and play count | `ClassicNowPlayingCard`, filling the right-hand rail |
 | Album art panel beside the lyrics | not in the layout — the now-playing card carries the cover instead |
 | Heart / “love” button | fooyin's own `LoveControl`, placed in the transport strip |
+| Brand on the left, menus in the middle, three action buttons on the right | a toolbar built around fooyin's own `QMenuBar` — see [Title bar](#title-bar) |
+| Five menus (`File Edit View Playback Layout`) | `Library` and `Help` stay in the bar so their actions remain reachable, in fooyin's order |
 | Uppercase `#  TITLE  ARTIST  ALBUM  TIME` headers | not reproducible — `QHeaderView` takes colour, weight and padding from the stylesheet, not the text or its case |
 | Exact panel widths (296 / 320 px) | splitter sizes are whatever the layout's splitter state records |
 
 Everything else is `classic-dark.qss`: the Base16 palette in every widget, plus
-menus, inputs, scrollbars, headers, tabs, sliders and item rows.
+menus, inputs, scrollbars, headers, tabs, sliders, item rows and the title bar.
 
 ## Custom widgets
 
@@ -228,14 +249,51 @@ would let the row show an honest count.
 Adding a widget of your own is the same three steps: a unique `layoutName()`, a
 `provider->registerWidget()` call, and the name in a `.fyl`.
 
+### Title bar
+
+The mockup's top strip is not a layout widget: it is the window's menu bar,
+rebuilt as a toolbar so the brand and the quick actions can share its row with
+the menus. `nix/patches/classic-dark-widgets.patch` calls
+`applyClassicTitleBar()` from `ToolbarManager` once the menu bar has been placed
+in its toolbar. The function adds, around the menu bar's own toolbar item:
+
+- the gradient note-mark brand and the `fooyin` wordmark on the left;
+- an expanding spacer either side of the menu bar: the two share the spare
+width, which keeps the menu group centred between the brand and the buttons as
+the window resizes;
+- the search, layout-editing and settings buttons on the right, bound to
+fooyin's own `Edit.SearchPlaylist`, `Layout.LayoutEditing` and `Edit.Settings`
+commands, so they enable, disable and check exactly like their menu entries.
+
+The menu bar keeps its own toolbar item instead of being moved into a container
+of ours. The item is a `QWidgetAction`, and that action owns the bar: moving the
+bar into another layout and then removing the action hides it, detaches it from
+every parent, and leaves the action deleting it at shutdown. The bar is pinned
+to the top toolbar area, cannot float or be moved, is at least 44 px tall, and
+takes its padding from `classic-dark.qss`.
+
+The bar keeps fooyin's seven menus rather than the five the mockup draws, so
+`Library` and `Help` stay reachable; they sit between the centred group and the
+buttons in fooyin's own order.
+
+The menu bar stays in the toolbar — the stock *Place menu bar in a toolbar*
+toggle cannot move it back out — and fooyin's Alt/F10 menu handling reads the bar
+through `MainMenuBar` rather than `QMainWindow::menuBar()`, because the menu bar
+is no longer the window's own. The look (the `#1A1A1A` strip, its `#292929`
+hairline, muted 12 px menu items with a rounded hover chip and transparent 16 px
+icon buttons) lives in `classic-dark.qss` under `QToolBar#MenuToolbar`,
+`#classicBrandName` and the toolbar's tool buttons.
+
 ## `layout.fyl` vs `classic-dark.fyl`
 
 `layout.fyl` is the untouched export, kept for reference. `layout/classic-dark.fyl`
-is the same tree with four changes: `Name` → `Classic Dark`, `ApplyTheme` →
-`false`, the `Theme` blob dropped, and the playlist `Columns` reordered from
+is the same tree with six changes: `Name` → `Classic Dark`, `ApplyTheme` →
+`false`, the `Theme` blob dropped, the playlist `Columns` reordered from
 `Playing, Artist/Album, Track, Title, Duration` to the mockup's
-`Track, Title, Artist, Album, Duration`. Every widget node and splitter/header
-state blob is identical.
+`Track, Title, Artist, Album, Duration`, the `StatusBar` panel removed (the
+mockup has no status line), and the root splitter's `Locked` and `State` blobs
+adjusted to its two remaining children. Every other widget node and
+splitter/header state blob is identical.
 
 ## Notes
 
@@ -244,8 +302,10 @@ state blob is identical.
   need a refresh — it adds one helper and one default-value change in
   `src/gui/internalguisettings.cpp`, plus an environment-variable stylesheet
   block in `src/app/main.cpp`. `classic-dark-widgets.patch` is the smaller risk
-  of the two: it adds `src/gui/classicdark/` wholesale and only touches one
-  include line, one CMake source line and two registrations.
+  of the two: it adds `src/gui/classicdark/` wholesale, touches one include line
+  and one CMake source line, registers three widgets, hooks the title bar into
+  `ToolbarManager` and `MainWindow`, and adds the `FOOYIN_ACTIVE_LAYOUT`
+  fallback in `layoutprovider.cpp`.
 - If launching fails with *Only one player option can be used at a time.*, the
   build predates the `FOOYIN_STYLESHEET` change (or `-stylesheet` was passed by
   hand) — rebuild the flake.
@@ -263,10 +323,10 @@ FOOYIN_CLASSIC_DARK_DEBUG=1 nix run github:216598762/fooyintheme
 ```
 
 It prints the config and state directories, whether the layout file is present
-(`~/.config/fooyin/layouts/classic-dark.fyl`), whether Classic Dark was made
-active or left alone, and the stylesheet path. Every problem it can hit is also
-printed as a `fooyin-classic-dark:` warning on stderr, and the launch continues
-rather than being aborted.
+(`~/.config/fooyin/layouts/classic-dark.fyl`), whether the state was kept or
+reset for this build, the layout name handed to the player, and the stylesheet
+path. Every problem it can hit is also printed as a `fooyin-classic-dark:`
+warning on stderr, and the launch continues rather than being aborted.
 
 **The window opens in fooyin's stock layout.** fooyin silently ignores an
 `Interface/ActiveLayout` value that does not match a `.fyl` it managed to load,
@@ -277,9 +337,24 @@ ls -l ~/.config/fooyin/layouts/
 grep -A5 '^\[Interface\]' ~/.local/state/fooyin/fooyin.state
 ```
 
-If the file is there but the state names something else, the marker from an
-earlier launch is stopping the launcher from re-activating it — remove
-`~/.local/state/fooyin/classic-dark-applied` and start fooyin again.
+If the file is there but the state names something else, Classic Dark is not
+the active layout: pick it in **Layout**, or remove `~/.local/state/fooyin` and
+`~/.local/state/fooyin-classic-dark.build` to start from a fresh state.
+`FOOYIN_ACTIVE_LAYOUT="Classic Dark" fooyin` seeds it again only while the
+state has no layout of its own.
+
+**The layout is the older export** (for example it still has the status bar).
+The launcher only replaces the installed layout while it is still the copy it
+wrote; once you have edited it in fooyin, it is yours and is left alone. Remove
+`~/.config/fooyin/layouts/classic-dark.fyl` and
+`~/.config/fooyin/layouts/.classic-dark.fyl.sha256` to take the shipped one
+again.
+
+**Settings were reset after an update.** That is the state reset above: a new
+build deletes `~/.local/state/fooyin` on its first launch, once. Further
+launches of that build keep the state. To drop the behaviour, delete the
+`reset_state_for_build` call from `nix/launch.sh`, or run
+`…/bin/fooyin` from the store path directly, which bypasses the wrapper.
 
 **`fy.layoutprovider: Couldn't open layout file` in the terminal.** Note the
 missing full stop: fooyin 0.15.1 prints `Couldn't open layout file` when it
