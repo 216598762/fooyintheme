@@ -277,7 +277,7 @@ QTreeView::item:selected,
 QTableView::item:selected,
 QListView::item:selected {
     background-color: #303030;
-    color: #F5F5F5;
+    color: #D0D0D0;
 }
 
 QHeaderView::section {
@@ -504,7 +504,7 @@ QProgressBar::chunk {
 }
 
 #PlaylistView::item:selected {
-    color: #F5F5F5;
+    color: #D0D0D0;
 }
 
 #cdPlaylistBody QHeaderView::section {

@@ -245,8 +245,10 @@ proxy rounds the highlight of the selected and playing rows into a chip.
 That chip is the selection colour in both lists. The sidebar takes the same
 `PlaylistPlayingRowColour` blue, and its own proxy style draws the chip from the
 text outwards, so a selected branch row no longer highlights the indent and
-branch arrow to the left of its name. Both lists also use the theme's body text
-for unselected rows, instead of the playlist's dimmer grey.
+branch arrow to the left of its name; the chip starts where fooyin's delegate
+starts the text, focus margin included. Rows keep the theme's body grey whether
+or not they are highlighted, in both lists, instead of the playlist brightening
+its selected track.
 
 `Recently Added` is deliberately not one of the rows: fooyin's query language
 has date comparisons, but there is no track accessor for an added timestamp that

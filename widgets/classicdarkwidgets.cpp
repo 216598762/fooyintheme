@@ -162,15 +162,18 @@ public:
                 if(opt->state.testFlag(QStyle::State_Selected)) {
                     // The text area is where the delegate draws the row's text, so
                     // starting the chip there leaves the branch arrow and indent
-                    // unhighlighted.
+                    // unhighlighted. The delegate also insets that rect by the focus
+                    // frame margin on both sides before painting, so the chip follows
+                    // the same shift to line up with the first pixel of the text.
                     QStyleOptionViewItem textOption{*opt};
                     const QRect textArea = subElementRect(SE_ItemViewItemText, &textOption, widget);
+                    const int textMargin = pixelMetric(PM_FocusFrameHMargin, nullptr, widget) * 2;
                     const QColor colour  = opt->palette.color(QPalette::Highlight);
 
                     if(textArea.isValid() && colour.isValid() && colour.alpha() > 0) {
                         QRectF chip{QRectF{opt->rect}.adjusted(HighlightInset, HighlightInset, -HighlightInset,
                                                                -HighlightInset)};
-                        chip.setLeft(std::max(chip.left(), qreal(textArea.left()) - HighlightInset));
+                        chip.setLeft(std::max(chip.left(), qreal(textArea.left() + textMargin) - HighlightInset));
 
                         if(chip.width() > 0) {
                             painter->save();
@@ -854,8 +857,10 @@ void ClassicPlaylist::applyCardAppearance()
     palette.setColor(QPalette::Inactive, QPalette::Text, QColor(u"#D0D0D0"_s));
     palette.setColor(QPalette::Highlight, selection);
     palette.setColor(QPalette::Inactive, QPalette::Highlight, selection);
-    palette.setColor(QPalette::HighlightedText, QColor(u"#F5F5F5"_s));
-    palette.setColor(QPalette::Inactive, QPalette::HighlightedText, QColor(u"#F5F5F5"_s));
+    // A highlighted row keeps the body text grey rather than brightening, so the
+    // track's name reads the same as in the library tree.
+    palette.setColor(QPalette::HighlightedText, QColor(u"#D0D0D0"_s));
+    palette.setColor(QPalette::Inactive, QPalette::HighlightedText, QColor(u"#D0D0D0"_s));
     view->setPalette(palette);
     view->viewport()->setPalette(palette);
 
@@ -1030,8 +1035,10 @@ void ClassicLibrarySidebar::applyTreePalette(const QPalette& palette)
     treePalette.setColor(QPalette::AlternateBase, card);
     treePalette.setColor(QPalette::Highlight, selection);
     treePalette.setColor(QPalette::Inactive, QPalette::Highlight, selection);
-    treePalette.setColor(QPalette::HighlightedText, QColor(u"#F5F5F5"_s));
-    treePalette.setColor(QPalette::Inactive, QPalette::HighlightedText, QColor(u"#F5F5F5"_s));
+    // The highlighted row keeps the same grey as every other row, so no text in
+    // either list is brighter than the next.
+    treePalette.setColor(QPalette::HighlightedText, QColor(u"#D0D0D0"_s));
+    treePalette.setColor(QPalette::Inactive, QPalette::HighlightedText, QColor(u"#D0D0D0"_s));
 
     m_view->setViewPalette(treePalette);
 }
