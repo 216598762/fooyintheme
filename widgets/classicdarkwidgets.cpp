@@ -63,6 +63,10 @@ constexpr int CoverArtMinSize   = 64;
 //: The card's black: the playlist paints its rows in it so they match the panel.
 constexpr auto CardBackground = "#171717"_L1;
 
+//: The one text grey every row in the library tree and the playlist paints,
+//: highlighted or not, so the two lists read as one and cannot drift apart.
+constexpr auto ListTextColour = "#D0D0D0"_L1;
+
 //: How long the playlist's scrollbar stays on screen after the last scroll.
 constexpr int ScrollbarHideDelay = 800;
 
@@ -851,16 +855,17 @@ void ClassicPlaylist::applyCardAppearance()
     QPalette palette = view->palette();
     palette.setColor(QPalette::Base, card);
     palette.setColor(QPalette::AlternateBase, card);
-    // Unselected rows use the window's body text, the same colour the library
-    // tree's rows take from the resolved style.
-    palette.setColor(QPalette::Text, QColor(u"#D0D0D0"_s));
-    palette.setColor(QPalette::Inactive, QPalette::Text, QColor(u"#D0D0D0"_s));
+    // Every row takes the lists' shared text grey, selected or not, so the
+    // playlist matches the library tree exactly.
+    const QColor rowText{QString::fromLatin1(ListTextColour)};
+    palette.setColor(QPalette::Text, rowText);
+    palette.setColor(QPalette::Inactive, QPalette::Text, rowText);
     palette.setColor(QPalette::Highlight, selection);
     palette.setColor(QPalette::Inactive, QPalette::Highlight, selection);
-    // A highlighted row keeps the body text grey rather than brightening, so the
-    // track's name reads the same as in the library tree.
-    palette.setColor(QPalette::HighlightedText, QColor(u"#D0D0D0"_s));
-    palette.setColor(QPalette::Inactive, QPalette::HighlightedText, QColor(u"#D0D0D0"_s));
+    // A highlighted row keeps that same grey rather than brightening, so the
+    // track's name reads exactly like a name in the library tree.
+    palette.setColor(QPalette::HighlightedText, rowText);
+    palette.setColor(QPalette::Inactive, QPalette::HighlightedText, rowText);
     view->setPalette(palette);
     view->viewport()->setPalette(palette);
 
@@ -1035,10 +1040,13 @@ void ClassicLibrarySidebar::applyTreePalette(const QPalette& palette)
     treePalette.setColor(QPalette::AlternateBase, card);
     treePalette.setColor(QPalette::Highlight, selection);
     treePalette.setColor(QPalette::Inactive, QPalette::Highlight, selection);
-    // The highlighted row keeps the same grey as every other row, so no text in
-    // either list is brighter than the next.
-    treePalette.setColor(QPalette::HighlightedText, QColor(u"#D0D0D0"_s));
-    treePalette.setColor(QPalette::Inactive, QPalette::HighlightedText, QColor(u"#D0D0D0"_s));
+    // The rows use the same shared grey as the playlist's, highlighted or not,
+    // so no text in either list is brighter than the next.
+    const QColor rowText{QString::fromLatin1(ListTextColour)};
+    treePalette.setColor(QPalette::Text, rowText);
+    treePalette.setColor(QPalette::Inactive, QPalette::Text, rowText);
+    treePalette.setColor(QPalette::HighlightedText, rowText);
+    treePalette.setColor(QPalette::Inactive, QPalette::HighlightedText, rowText);
 
     m_view->setViewPalette(treePalette);
 }

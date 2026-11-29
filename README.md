@@ -246,9 +246,10 @@ That chip is the selection colour in both lists. The sidebar takes the same
 `PlaylistPlayingRowColour` blue, and its own proxy style draws the chip from the
 text outwards, so a selected branch row no longer highlights the indent and
 branch arrow to the left of its name; the chip starts where fooyin's delegate
-starts the text, focus margin included. Rows keep the theme's body grey whether
+starts the text, focus margin included. Rows keep one shared text grey whether
 or not they are highlighted, in both lists, instead of the playlist brightening
-its selected track.
+its selected track: both palettes are built from `ListTextColour` in
+`widgets/classicdarkwidgets.cpp`, so the two lists cannot drift apart.
 
 `Recently Added` is deliberately not one of the rows: fooyin's query language
 has date comparisons, but there is no track accessor for an added timestamp that

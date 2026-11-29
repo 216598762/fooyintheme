@@ -498,13 +498,11 @@ QProgressBar::chunk {
     font-size: 13px;
 }
 
+/* The rows' text colour is not set here: the widget puts the one shared grey
+   into both this list's palette and the library tree's, so the two lists cannot
+   drift apart. Only the padding is styled. */
 #PlaylistView::item {
-    color: #D0D0D0;
     padding: 5px 6px;
-}
-
-#PlaylistView::item:selected {
-    color: #D0D0D0;
 }
 
 #cdPlaylistBody QHeaderView::section {
