@@ -146,6 +146,7 @@ protected:
 private:
     void applyTreePalette(const QPalette& palette);
 
+    Application* m_core;
     LibraryTreeWidget* m_tree;
     LibraryTreeView* m_view;
 };

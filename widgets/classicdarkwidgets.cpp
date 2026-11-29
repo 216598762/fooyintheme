@@ -91,6 +91,11 @@ public:
     void drawPrimitive(PrimitiveElement element, const QStyleOption* option, QPainter* painter,
                        const QWidget* widget) const override
     {
+        // The playlist's selected-row fill is its focus cue; omit Qt's dotted frame.
+        if(element == PE_FrameFocusRect) {
+            return;
+        }
+
         if(element == PE_PanelItemViewRow || element == PE_PanelItemViewItem) {
             if(const auto* opt = qstyleoption_cast<const QStyleOptionViewItem*>(option)) {
                 // The selection comes from the palette, the playing (and disabled)
@@ -119,6 +124,72 @@ public:
         }
 
         QProxyStyle::drawPrimitive(element, option, painter, widget);
+    }
+};
+
+//: fooyin's library delegate asks the style for the selected-row fill across the
+//: whole item, so a tree row's highlight also covers the indent and branch arrow
+//: to the left of its text. Painting the chip from the text outwards keeps the
+//: highlight on the row's text, the same shape the playlist uses.
+class TextHighlightStyle : public QProxyStyle
+{
+public:
+    TextHighlightStyle()
+        : QProxyStyle{nullptr}
+    {
+    }
+
+    void drawPrimitive(PrimitiveElement element, const QStyleOption* option, QPainter* painter,
+                       const QWidget* widget) const override
+    {
+        if(element == PE_PanelItemViewRow) {
+            if(const auto* opt = qstyleoption_cast<const QStyleOptionViewItem*>(option)) {
+                // The row-wide band starts at the indent; the chip below replaces it.
+                if(opt->state.testFlag(QStyle::State_Selected)) {
+                    return;
+                }
+            }
+        }
+
+        QProxyStyle::drawPrimitive(element, option, painter, widget);
+    }
+
+    void drawControl(ControlElement element, const QStyleOption* option, QPainter* painter,
+                     const QWidget* widget) const override
+    {
+        if(element == CE_ItemViewItem) {
+            if(const auto* opt = qstyleoption_cast<const QStyleOptionViewItem*>(option)) {
+                if(opt->state.testFlag(QStyle::State_Selected)) {
+                    // The text area is where the delegate draws the row's text, so
+                    // starting the chip there leaves the branch arrow and indent
+                    // unhighlighted.
+                    QStyleOptionViewItem textOption{*opt};
+                    const QRect textArea = subElementRect(SE_ItemViewItemText, &textOption, widget);
+                    const QColor colour  = opt->palette.color(QPalette::Highlight);
+
+                    if(textArea.isValid() && colour.isValid() && colour.alpha() > 0) {
+                        QRectF chip{QRectF{opt->rect}.adjusted(HighlightInset, HighlightInset, -HighlightInset,
+                                                               -HighlightInset)};
+                        chip.setLeft(std::max(chip.left(), qreal(textArea.left()) - HighlightInset));
+
+                        if(chip.width() > 0) {
+                            painter->save();
+                            painter->setRenderHint(QPainter::Antialiasing);
+                            painter->setPen(Qt::NoPen);
+                            painter->setBrush(colour);
+                            painter->drawRoundedRect(chip, HighlightRadius, HighlightRadius);
+                            painter->restore();
+                        }
+
+                        // The fill is this tree's selection cue: skip the full-width
+                        // panel and Qt's focus frame.
+                        return;
+                    }
+                }
+            }
+        }
+
+        QProxyStyle::drawControl(element, option, painter, widget);
     }
 };
 
@@ -777,6 +848,10 @@ void ClassicPlaylist::applyCardAppearance()
     QPalette palette = view->palette();
     palette.setColor(QPalette::Base, card);
     palette.setColor(QPalette::AlternateBase, card);
+    // Unselected rows use the window's body text, the same colour the library
+    // tree's rows take from the resolved style.
+    palette.setColor(QPalette::Text, QColor(u"#D0D0D0"_s));
+    palette.setColor(QPalette::Inactive, QPalette::Text, QColor(u"#D0D0D0"_s));
     palette.setColor(QPalette::Highlight, selection);
     palette.setColor(QPalette::Inactive, QPalette::Highlight, selection);
     palette.setColor(QPalette::HighlightedText, QColor(u"#F5F5F5"_s));
@@ -877,6 +952,7 @@ ClassicLibrarySidebar::ClassicLibrarySidebar(ActionManager* actionManager, Playl
                                              Application* core, CoverRepository* coverRepository,
                                              GuiStyleProvider* styleProvider, QWidget* parent)
     : FyWidget{parent}
+    , m_core{core}
     , m_tree{new LibraryTreeWidget{actionManager, playlistController, selection, controller, core, coverRepository,
                                    styleProvider, this}}
     , m_view{nullptr}
@@ -892,6 +968,14 @@ ClassicLibrarySidebar::ClassicLibrarySidebar(ActionManager* actionManager, Playl
     m_tree->applyConfig(config);
 
     m_view = m_tree->findChild<LibraryTreeView*>();
+    if(m_view) {
+        // The row highlight is painted by the tree's delegate through the style:
+        // shape it there so it starts at the text, not at the branch indent.
+        auto* style = new TextHighlightStyle;
+        style->setParent(m_view);
+        m_view->setStyle(style);
+    }
+
     applyTreePalette(m_view ? m_view->palette() : QPalette{});
 
     // The tree subscribes to the resolved style itself and puts the window black
@@ -927,11 +1011,27 @@ void ClassicLibrarySidebar::applyTreePalette(const QPalette& palette)
         return;
     }
 
+    // The selected row takes the playlist's selection colour, so both lists
+    // highlight the same blue even when it is changed in fooyin's settings.
+    QColor selection;
+    if(m_core && m_core->settingsManager()) {
+        selection = m_core->settingsManager()
+                        ->value<Settings::Gui::Internal::PlaylistPlayingRowColour>()
+                        .value<QColor>();
+    }
+    if(!selection.isValid()) {
+        selection = Gui::defaultPlayingRowColour();
+    }
+
     // The list is the card's black, not the window's, so it blends into the panel.
     QPalette treePalette{palette};
     const QColor card{QString::fromLatin1(CardBackground)};
     treePalette.setColor(QPalette::Base, card);
     treePalette.setColor(QPalette::AlternateBase, card);
+    treePalette.setColor(QPalette::Highlight, selection);
+    treePalette.setColor(QPalette::Inactive, QPalette::Highlight, selection);
+    treePalette.setColor(QPalette::HighlightedText, QColor(u"#F5F5F5"_s));
+    treePalette.setColor(QPalette::Inactive, QPalette::HighlightedText, QColor(u"#F5F5F5"_s));
 
     m_view->setViewPalette(treePalette);
 }
