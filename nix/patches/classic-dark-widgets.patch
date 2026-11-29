@@ -15,7 +15,7 @@ new file mode 100644
 index 0000000..6a7eede
 --- /dev/null
 +++ b/src/gui/classicdark/classicdarkwidgets.cpp
-@@ -0,0 +1,1066 @@
+@@ -0,0 +1,1071 @@
 +/*
 + * Classic Dark widgets for fooyin.
 + *
@@ -850,6 +850,11 @@ index 0000000..6a7eede
 +    if(!view) {
 +        return;
 +    }
++
++    // The playlist widget may restore its view config during finalisation; apply
++    // the card's unbanded row treatment directly to the view after that restore.
++    view->viewport()->setObjectName(u"cdPlaylistViewport"_s);
++    view->setAlternatingRowColors(false);
 +
 +    // The selection takes the blue the track list already uses for the playing row,
 +    // so the two highlights agree even when that colour is changed in fooyin's

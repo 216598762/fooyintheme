@@ -833,6 +833,11 @@ void ClassicPlaylist::applyCardAppearance()
         return;
     }
 
+    // The playlist widget may restore its view config during finalisation; apply
+    // the card's unbanded row treatment directly to the view after that restore.
+    view->viewport()->setObjectName(u"cdPlaylistViewport"_s);
+    view->setAlternatingRowColors(false);
+
     // The selection takes the blue the track list already uses for the playing row,
     // so the two highlights agree even when that colour is changed in fooyin's
     // settings; the theme's accent is only the fallback.

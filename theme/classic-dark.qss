@@ -498,10 +498,19 @@ QProgressBar::chunk {
     font-size: 13px;
 }
 
+/* The shared item-view rules above set their own base and alternate fills;
+   pin the embedded view and viewport to the card so neither can drift darker. */
+#cdPlaylistBody #PlaylistView,
+#cdPlaylistViewport {
+    background-color: #171717;
+    alternate-background-color: #171717;
+}
+
 /* The rows' text colour is not set here: the widget puts the one shared grey
    into both this list's palette and the library tree's, so the two lists cannot
    drift apart. Only the padding is styled. */
-#PlaylistView::item {
+#PlaylistView::item,
+#cdPlaylistBody #PlaylistView::item {
     padding: 5px 6px;
 }
 
