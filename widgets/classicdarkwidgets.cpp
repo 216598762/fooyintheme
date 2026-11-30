@@ -819,6 +819,9 @@ void ClassicPlaylist::finalise()
 
     if(m_playlist) {
         m_playlist->finalise();
+        // The current playlist may have been restored before this embedded widget
+        // connected to playlistsLoaded; explicitly catch up with the controller.
+        m_playlist->resetModel();
     }
 
     // The playlist reloads its view while finalising, so the card's colours are
@@ -860,6 +863,7 @@ void ClassicPlaylist::applyCardAppearance()
     QPalette palette = view->palette();
     palette.setColor(QPalette::Base, card);
     palette.setColor(QPalette::AlternateBase, card);
+    palette.setColor(QPalette::Window, card);
     // Every row takes the lists' shared text grey, selected or not, so the
     // playlist matches the library tree exactly.
     const QColor rowText{QString::fromLatin1(ListTextColour)};
@@ -873,6 +877,7 @@ void ClassicPlaylist::applyCardAppearance()
     palette.setColor(QPalette::Inactive, QPalette::HighlightedText, rowText);
     view->setPalette(palette);
     view->viewport()->setPalette(palette);
+    view->viewport()->setAutoFillBackground(true);
 
     // The theme's own stylesheet owns the view's style, so the row rounding is a
     // proxy over whatever style the view ends up with.
