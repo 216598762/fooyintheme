@@ -428,9 +428,9 @@ QProgressBar::chunk {
 }
 
 /* ---- Classic Dark widgets ----------------------------------------
-   ClassicNowPlayingCard and ClassicLibrarySidebar are the two widgets
-   the theme adds to fooyin (see widgets/). They are styled by object
-   name so their look lives here with the rest of the theme.        */
+   The three widgets the theme adds to fooyin (see widgets/) are
+   styled by object name so their look lives here with the rest of
+   the theme.                                                       */
 
 #classicNowPlayingCard {
     min-width: 260px;

@@ -5,21 +5,21 @@ const ICONS = {
   search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/>',
   sliders: '<path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h9M17 17h3"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="17" r="2"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8"/>',
+  note: '<path d="M9 18V5l10-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',
   "chevron-down": '<path d="M6 9l6 6 6-6"/>',
   "chevron-right": '<path d="M9 6l6 6-6 6"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="1.5"/>',
   play: '<path d="M8 5.5 19 12 8 18.5z"/>',
   pause: '<rect x="7.5" y="5" width="3.6" height="14" rx="1.1"/><rect x="12.9" y="5" width="3.6" height="14" rx="1.1"/>',
   prev: '<path d="M19 5.5v13L9 12z"/><rect x="4.5" y="5.5" width="2" height="13" rx="1"/>',
   next: '<path d="M5 5.5v13L15 12z"/><rect x="17.5" y="5.5" width="2" height="13" rx="1"/>',
-  shuffle: '<path d="M16 4h4v4M4 20 20 4M20 16v4h-4M15 15l5 5M4 4l5 5"/>',
-  repeat: '<path d="M17 2l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3"/>',
-  "repeat-one": '<path d="M17 2l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3"/><path d="M11.5 10.5h1v4"/>',
   heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/>',
-  minus: '<path d="M5 12h14"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>'
+  playlist: '<path d="M4 6h12M4 10h12M4 14h7"/><path d="M16 11l4 2.5-4 2.5z"/>',
+  shuffle: '<path d="M16 4h4v4M4 20 20 4M20 16v4h-4M15 15l5 5M4 4l5 5"/>',
+  volume: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/>'
 };
 
-const FILLED = new Set(["play", "pause", "prev", "next"]);
+const FILLED = new Set(["play", "pause", "prev", "next", "stop"]);
 
 function icon(name, size) {
   const filled = FILLED.has(name);
@@ -34,20 +34,28 @@ function esc(value) {
     .replace(/"/g, "&quot;");
 }
 
-function grad(cover) {
-  return `linear-gradient(140deg, ${cover[0]}, ${cover[1]})`;
+function coverStyle(cover) {
+  return `background:linear-gradient(140deg, ${cover[0]}, ${cover[1]})`;
 }
 
+function coverVars(cover) {
+  return `style="--cover-a:${cover[0]};--cover-b:${cover[1]}"`;
+}
+
+/* fooyin's %duration% / Utils::msToString: [HH:]mm:ss. */
 function fmt(seconds) {
-  const s = Math.max(0, Math.floor(seconds));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  const total = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(total / 3600);
+  const mins = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
+  const body = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+  return hours ? `${String(hours).padStart(2, "0")}:${body}` : body;
 }
 
-function fmtLong(seconds) {
-  const total = Math.round(seconds / 60);
-  const hours = Math.floor(total / 60);
-  const mins = total % 60;
-  return hours ? `${hours} hr ${mins} min` : `${mins} min`;
+/* Which lyric line the playback position falls on. */
+function activeLyric(position, duration) {
+  const progress = duration > 0 ? Math.max(0, Math.min(1, position / duration)) : 0;
+  return Math.min(LYRICS.length - 1, Math.floor(progress * LYRICS.length));
 }
 
 function filteredTracks(state) {
@@ -60,71 +68,84 @@ function filteredTracks(state) {
 }
 
 const W = {
-  /* ---------------------------------------------------------- StatusBar */
-  statusBar() {
-    const menus = ["File", "Edit", "View", "Playback", "Layout"];
+  /* ----------------------------------------------------------- title bar */
+  titleBar() {
+    const menus = ["File", "Edit", "View", "Layout", "Playback", "Library", "Help"];
     return `
-      <div class="sb-brand"><span class="sb-logo"></span><span class="sb-name">fooyin</span></div>
-      <nav class="sb-menu">${menus.map((m) => `<button class="sb-menu-item">${m}</button>`).join("")}</nav>
-      <div class="sb-right">
-        <button class="icon-btn" title="Search">${icon("search", 16)}</button>
-        <button class="icon-btn" title="Layout editor">${icon("sliders", 16)}</button>
-        <button class="icon-btn" title="Preferences">${icon("settings", 16)}</button>
+      <div class="brand">
+        <span class="brand-mark">${icon("note", 16)}</span>
+        <span class="brand-name">fooyin</span>
+      </div>
+      <nav class="menus" aria-label="Menu bar">
+        ${menus.map((m) => `<button class="menu-item" type="button">${m}</button>`).join("")}
+      </nav>
+      <div class="title-actions">
+        <button class="tb-btn" type="button" title="Search">${icon("search", 16)}</button>
+        <button class="tb-btn" type="button" title="Layout editing">${icon("sliders", 16)}</button>
+        <button class="tb-btn" type="button" title="Preferences">${icon("settings", 16)}</button>
       </div>`;
   },
 
-  /* --------------------------------------------------------- LibraryTree */
-  libraryTree(state) {
+  /* ------------------------------------------------------------- sidebar */
+  sidebar(state) {
     return `
-      <div class="lib-cap">Library</div>
-      <label class="field">
-        ${icon("search", 15)}
-        <input id="lib-search" type="search" placeholder="Search library" value="${esc(state.libQuery)}" autocomplete="off" spellcheck="false">
-      </label>
-      <div class="tree" id="tree">${W.treeRows(state)}</div>`;
+      <div class="sidebar-heading">LIBRARY</div>
+      <div class="tree">${W.treeRows(state)}</div>`;
   },
 
   treeRows(state) {
-    return [
-      `<div class="tree-row is-root ${state.libNode === "all" ? "is-active" : ""}" data-act="node" data-node="all">
-        <span class="tree-chev">${icon("chevron-down", 12)}</span>
-        <span class="tree-label">All Music</span>
-        <span class="tree-count">1,284</span>
-      </div>`,
-      ...LIBRARY_NODES.map(([id, label, count]) => `
-        <div class="tree-row ${state.libNode === id ? "is-active" : ""}" data-act="node" data-node="${id}">
-          <span class="tree-chev">${icon("chevron-right", 12)}</span>
-          <span class="tree-label">${label}</span>
-          <span class="tree-count">${count.toLocaleString()}</span>
-        </div>`)
-    ].join("");
-  },
-
-  /* ------------------------------------------------------------ SearchBar */
-  searchBar(state) {
-    return `
-      <div class="srch-row">
-        <label class="field">
-          ${icon("search", 16)}
-          <input id="srch-input" type="search" placeholder="Search playlist" value="${esc(state.query)}" autocomplete="off" spellcheck="false">
-        </label>
-        <span class="srch-meta" id="srch-meta">${W.searchMeta(state)}</span>
+    const summary = LIBRARY.find((node) => node.kind === "summary");
+    const open = state.summaryExpanded !== false;
+    const summaryRow = `
+      <div class="tree-row is-summary" data-act="tree-summary">
+        <span class="tree-chev">${icon(open ? "chevron-down" : "chevron-right", 12)}</span>
+        <span class="tree-text">
+          <span class="tree-label">${esc(summary.label)}</span>
+          <span class="tree-count">${esc(summary.count)}</span>
+        </span>
       </div>`;
+
+    if (!open) return summaryRow;
+
+    return summaryRow + LIBRARY.filter((node) => node.kind !== "summary").map((node) => {
+      const expanded = state.expanded[node.label] ?? node.expanded;
+      const artistRow = `
+        <div class="tree-row indent-1" data-act="tree-artist" data-artist="${esc(node.label)}">
+          <span class="tree-chev">${icon(expanded ? "chevron-down" : "chevron-right", 12)}</span>
+          <span class="tree-text"><span class="tree-label">${esc(node.label)}</span></span>
+        </div>`;
+
+      if (!expanded || !node.albums) return artistRow;
+
+      return artistRow + node.albums.map((album) => `
+        <div class="tree-row has-cover indent-2 ${state.libAlbum === album.label ? "is-selected" : ""}"
+             data-act="tree-album" data-album="${esc(album.label)}">
+          <span class="tree-cover" style="${coverStyle(album.cover)}"></span>
+          <span class="tree-text">
+            <span class="tree-label">${esc(album.label)}</span>
+            <span class="tree-count">${esc(album.count)}</span>
+          </span>
+        </div>`).join("");
+    }).join("");
   },
 
-  searchMeta(state) {
-    const list = filteredTracks(state);
-    const secs = list.reduce((total, { track }) => total + track.duration, 0);
-    return `${list.length} tracks · ${fmtLong(secs)}`;
-  },
-
-  /* ------------------------------------------------------------- Playlist */
+  /* ------------------------------------------------------------ playlist */
   playlist(state) {
     return `
-      <div class="pl-head">
-        <span>#</span><span>Title</span><span>Artist</span><span>Album</span><span>Time</span>
-      </div>
-      <div class="pl-body" id="plrows">${W.trackRows(state)}</div>`;
+      <label class="field pl-search">
+        ${icon("search", 15)}
+        <input id="pl-search" type="search" placeholder="Search library…" value="${esc(state.query)}" autocomplete="off" spellcheck="false">
+      </label>
+      <div class="pl-table">
+        <div class="pl-head">
+          <span class="c">Playing</span>
+          <span>Artist/Album</span>
+          <span class="r">Track</span>
+          <span>Title</span>
+          <span class="r">Duration</span>
+        </div>
+        <div class="pl-body" id="pl-rows">${W.trackRows(state)}</div>
+      </div>`;
   },
 
   trackRows(state) {
@@ -132,112 +153,114 @@ const W = {
     if (!list.length) {
       return `<div class="pl-empty">No tracks match “${esc(state.query.trim())}”</div>`;
     }
+
     return list.map(({ track, i }) => {
       const isPlaying = i === state.index;
       const isSelected = i === state.selected;
-      const cls = ["pl-row", i % 2 ? "is-alt" : "", isPlaying ? "is-playing" : "", isSelected ? "is-selected" : ""]
+      const cls = ["pl-row", isPlaying ? "is-playing" : "", isSelected ? "is-selected" : ""]
         .filter(Boolean).join(" ");
+
       return `
         <div class="${cls}" data-act="track" data-i="${i}" tabindex="0">
-          <span class="pl-num">${isPlaying ? '<span class="eq"><i></i><i></i><i></i></span>' : i + 1}</span>
+          <span class="pl-playing">${isPlaying && state.playing ? '<span class="eq"><i></i><i></i><i></i></span>' : ""}</span>
+          <span class="pl-artistalbum">${esc(track.albumArtist)} - ${esc(track.album)}</span>
+          <span class="pl-track">${String(track.track).padStart(2, "0")}</span>
           <span class="pl-title">${esc(track.title)}</span>
-          <span class="pl-artist">${esc(track.artist)}</span>
-          <span class="pl-album">${esc(track.album)}</span>
-          <span class="pl-time">${fmt(track.duration)}</span>
+          <span class="pl-duration">${fmt(track.duration)}</span>
         </div>`;
     }).join("");
   },
 
-  /* --------------------------------------------------------- SelectionInfo */
-  selectionInfo(state) {
-    const t = TRACKS[state.selected];
+  /* --------------------------------------------------------------- lyrics */
+  lyrics(state) {
+    const track = TRACKS[state.index];
+    const active = activeLyric(state.position, track.duration);
+
     return `
-      <div class="sel">
-        <div class="sel-top">
-          <div class="sel-art" style="background:${grad(t.cover)}"></div>
-          <div class="sel-meta">
-            <span class="sel-title">${esc(t.title)}</span>
-            <span class="sel-sub">${esc(t.artist)} · ${esc(t.album)}</span>
-          </div>
-        </div>
-        <div class="sel-div"></div>
-        <div class="sel-kv"><span class="sel-k">Format</span><span class="sel-v">${esc(t.format)} ${esc(t.depth)} · ${esc(t.rate)}</span></div>
-        <div class="sel-kv"><span class="sel-k">Plays</span><span class="sel-v">${t.plays}</span></div>
+      <div class="lyrics-wrap" id="lyr-list" data-active="${active}">
+        ${LYRICS.map((line, i) => `
+          <div class="lyr-line ${i === active ? "is-active" : i < active ? "is-past" : ""}">${esc(line)}</div>`).join("")}
       </div>`;
   },
 
-  /* --------------------------------------------------------------- Lyrics */
-  lyrics() {
-    return `
-      <div class="lyr-cap">Lyrics</div>
-      <div class="lyr-viewport">
-        <div class="lyr-list" id="lyr-list">
-          ${LYRICS.map((line) => `<div class="lyr-line">${esc(line)}</div>`).join("")}
-        </div>
+  /* ---------------------------------------------------------- now playing */
+  rail(state) {
+    const track = TRACKS[state.index];
+
+    const row = (label, value) => `
+      <div class="np-row">
+        <span class="np-key">${esc(label)}</span>
+        <span class="np-val">${esc(value)}</span>
       </div>`;
+
+    return `
+      <article class="now-playing">
+        <div class="np-cover" ${coverVars(track.cover)}></div>
+        <h1 class="np-title">${esc(track.title)}</h1>
+        <p class="np-subtitle">${esc(track.artist)} · ${esc(track.album)}</p>
+        <hr class="np-sep">
+        <div class="np-sections">
+          <section class="np-section">
+            <h2 class="np-heading">METADATA</h2>
+            ${row("Album Artist", track.albumArtist)}
+            ${row("Date", track.year)}
+            ${row("Genre", track.genre)}
+            ${row("Track Number", track.track)}
+          </section>
+          <section class="np-section">
+            <h2 class="np-heading">LOCATION</h2>
+            ${row("File Name", track.fileName)}
+            ${row("Folder", track.folder)}
+            ${row("File Path", track.filePath)}
+            ${row("File Size", track.fileSize)}
+            ${row("Last Modified", track.lastModified)}
+            ${row("Created", track.created)}
+            ${row("Added", track.added)}
+          </section>
+          <section class="np-section">
+            <h2 class="np-heading">GENERAL</h2>
+            ${row("Duration", fmt(track.duration))}
+            ${row("Samples", Math.round(track.duration * track.sampleRate).toLocaleString("en-US"))}
+            ${row("Channels", track.channels ?? 2)}
+            ${row("Bit Depth", track.bitDepth)}
+            ${row("Bitrate", `${track.bitrate} kbps`)}
+            ${row("Sample Rate", `${track.sampleRate} Hz`)}
+            ${row("Codec", track.codec)}
+          </section>
+        </div>
+      </article>`;
   },
 
-  /* --------------------------------------------------------- ArtworkPanel */
-  artwork(state) {
-    const t = TRACKS[state.index];
-    return `<div class="art-cover" style="background:${grad(t.cover)}"></div>`;
-  },
+  /* ------------------------------------------------------------- transport */
+  transport(state) {
+    const track = TRACKS[state.index];
 
-  /* ------------------------------------------------------------ PlayerBar */
-  playerBar(state) {
-    return `${W.nowPlaying(state)}
-      <div class="pb-center">
-        ${W.playerControls(state)}
-        ${W.seekBar(state)}
+    return `
+      <div class="tp-left">
+        <button class="tp-btn" type="button" data-act="stop" title="Stop">${icon("stop", 12)}</button>
+        <button class="tp-btn" type="button" data-act="prev" title="Previous">${icon("prev", 16)}</button>
+        <button class="tp-btn tp-play" type="button" data-act="playpause" title="${state.playing ? "Pause" : "Play"}" aria-label="${state.playing ? "Pause" : "Play"}">${icon(state.playing ? "pause" : "play", 18)}</button>
+        <button class="tp-btn" type="button" data-act="next" title="Next">${icon("next", 16)}</button>
       </div>
-      ${W.volumeControls(state)}`;
-  },
-
-  nowPlaying(state) {
-    const t = TRACKS[state.index];
-    return `
-      <div class="pb-left">
-        <span class="pb-art" id="pb-art" style="background:${grad(t.cover)}"></span>
-        <span class="pb-meta">
-          <span class="pb-title" id="pb-title">${esc(t.title)}</span>
-          <span class="pb-artist" id="pb-artist">${esc(t.artist)}</span>
-        </span>
-      </div>`;
-  },
-
-  playerControls(state) {
-    return `
-      <div class="pc">
-        <button class="icon-btn pc-btn ${state.shuffle ? "is-on" : ""}" data-act="shuffle" title="Shuffle">${icon("shuffle", 16)}</button>
-        <button class="icon-btn pc-btn" data-act="prev" title="Previous">${icon("prev", 17)}</button>
-        <button class="pc-play" id="btn-play" data-act="playpause" title="Play / Pause" aria-label="Play or pause">${state.playing ? icon("pause", 18) : icon("play", 18)}</button>
-        <button class="icon-btn pc-btn" data-act="next" title="Next">${icon("next", 17)}</button>
-        <button class="icon-btn pc-btn ${state.repeat ? "is-on" : ""}" data-act="repeat" title="Repeat">${icon(state.repeat === 2 ? "repeat-one" : "repeat", 16)}</button>
-      </div>`;
-  },
-
-  seekBar(state) {
-    const t = TRACKS[state.index];
-    return `
-      <div class="seek">
-        <span class="seek-time" id="seek-cur">${fmt(state.position)}</span>
-        <div class="seek-track" id="seek-track" role="slider" aria-label="Seek" aria-valuemin="0" aria-valuemax="${t.duration}" tabindex="0">
+      <div class="seekbar">
+        <span class="time" id="seek-cur">${fmt(state.position)}</span>
+        <div class="seek-track" id="seek-track" role="slider" aria-label="Seek" aria-valuemin="0" aria-valuemax="${track.duration}" aria-valuenow="${Math.round(state.position)}" aria-valuetext="${fmt(state.position)} of ${fmt(track.duration)}" tabindex="0">
           <div class="seek-fill" id="seek-fill"></div>
           <div class="seek-knob" id="seek-knob"></div>
         </div>
-        <span class="seek-time" id="seek-total">${fmt(t.duration)}</span>
-      </div>`;
-  },
-
-  volumeControls(state) {
-    return `
-      <div class="pb-right">
-        <button class="icon-btn like-btn ${state.liked ? "is-on" : ""}" data-act="like" title="Love this track">${icon("heart", 16)}</button>
-        <button class="icon-btn" data-act="vol-down" title="Volume down">${icon("minus", 14)}</button>
-        <div class="vol-track" id="vol-track" role="slider" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" tabindex="0">
-          <div class="vol-fill" id="vol-fill"></div>
+        <span class="time" id="seek-total">${fmt(track.duration)}</span>
+      </div>
+      <div class="tp-right">
+        <button class="tp-btn like-btn ${state.liked ? "is-on" : ""}" type="button" data-act="like" title="Love this track" aria-pressed="${state.liked}">${icon("heart", 16)}</button>
+        <button class="tp-btn" type="button" title="Playlist controls" aria-disabled="true" tabindex="-1">${icon("playlist", 16)}</button>
+        <button class="tp-btn ${state.shuffle ? "is-on" : ""}" type="button" data-act="shuffle" title="Shuffle" aria-pressed="${state.shuffle}">${icon("shuffle", 16)}</button>
+        <div class="volume">
+          <div class="vol-track" id="vol-track" role="slider" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${state.volume}" aria-valuetext="${state.volume}%" tabindex="0">
+            <div class="vol-fill" id="vol-fill"></div>
+            <div class="vol-knob" id="vol-knob"></div>
+          </div>
+          <span class="vol-icon" title="Volume">${icon("volume", 16)}</span>
         </div>
-        <button class="icon-btn" data-act="vol-up" title="Volume up">${icon("plus", 14)}</button>
       </div>`;
   }
 };

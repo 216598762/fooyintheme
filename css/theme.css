@@ -1,9 +1,10 @@
 /* ------------------------------------------------------------------
    THEME — "Classic Dark" (Base16)
 
-   Every colour token is taken from the base16 scheme. The only values
-   that are not literal baseXX entries are the two border greys and the
-   lighter primary, which are mixes of base00..base03 and are marked.
+   The base16 slots are literal. The chrome around them uses a small
+   set of mixes, marked below, because the Qt stylesheet and the custom
+   widgets paint their own surfaces: #171717 cards, a #1A1A1A title bar
+   and #292929 hairlines on the #151515 window.
    ------------------------------------------------------------------ */
 
 :root {
@@ -27,46 +28,42 @@
 
   /* surfaces */
   --bg: var(--base00);
+  --card: #171717;          /* mix: base00 -> base02 */
+  --titlebar: #1A1A1A;      /* mix: base00 -> base01 */
   --surface: var(--base01);
   --surface-raised: var(--base02);
-  --surface-hover: var(--base02);
+  --surface-hover: #262626; /* mix: base01 -> base02 */
   --border: #292929;        /* mix: base02 -> base00 */
   --border-strong: var(--base03);
-  --track: #2b2b2b;         /* mix: base02 -> base00 */
+  --track: #2B2B2B;         /* mix: base00 -> base02 */
 
   /* text */
   --text: var(--base05);
-  --text-strong: var(--base06);
   --text-bright: var(--base07);
   --muted: var(--base04);
-  --faint: #7d7d7d;         /* mix: base04 -> base03 */
+  --faint: var(--base03);
+  --placeholder: #7D7D7D;   /* mix: base03 -> base04 */
 
   /* accents */
   --primary: var(--base0D);
-  --primary-hi: #7FB1C5;    /* base0D, lightened for hover */
   --primary-soft: rgba(106, 159, 181, .16);
-  --on-primary: #101010;
   --accent: var(--base0C);
-  --green: var(--base0B);
-  --yellow: var(--base0A);
-  --orange: var(--base09);
   --red: var(--base08);
   --purple: var(--base0E);
-  --brown: var(--base0F);
+
+  /* The selection chip the two lists use: a muted stand-in for
+     fooyin's playing-row colour. */
+  --chip: #3B5E6C;
 
   /* shape + type */
   --r-xs: 6px;
   --r-sm: 8px;
-  --r-md: 10px;
-  --r-lg: 14px;
-  --r-xl: 18px;
+  --r-lg: 12px;
   --r-pill: 999px;
 
-  --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Inter, Roboto,
-          "Helvetica Neue", Arial, sans-serif;
-  --font-num: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font: Inter, "Noto Sans", "DejaVu Sans", ui-sans-serif, system-ui,
+          -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
-  --shadow-card: 0 20px 44px -24px rgba(0, 0, 0, .9);
   --ring: 0 0 0 3px var(--primary-soft);
 }
 
@@ -106,34 +103,18 @@ input[type="search"]::-webkit-search-decoration { display: none; }
 
 .i { display: block; flex: none; }
 
-.icon-btn {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--r-sm);
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  transition: background .14s ease, color .14s ease;
-}
-.icon-btn:hover { background: var(--surface-raised); color: var(--text); }
-.icon-btn:focus-visible { outline: 0; box-shadow: var(--ring); }
-
 .field {
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 8px 11px;
+  padding: 7px 12px;
   border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  background: var(--bg);
+  border-radius: var(--r-lg);
+  background: var(--surface);
   color: var(--muted);
   transition: border-color .14s ease, box-shadow .14s ease;
 }
-.field:focus-within { border-color: var(--primary); box-shadow: var(--ring); }
+.field:focus-within { border-color: var(--faint); }
 .field input {
   flex: 1;
   min-width: 0;
@@ -142,6 +123,6 @@ input[type="search"]::-webkit-search-decoration { display: none; }
   background: none;
   color: var(--text);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
 }
-.field input::placeholder { color: var(--faint); }
+.field input::placeholder { color: var(--placeholder); }

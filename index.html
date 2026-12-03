@@ -10,20 +10,16 @@
 </head>
 <body>
 <div class="app">
-  <header class="statusbar" id="statusbar"></header>
-  <main class="body">
-    <section class="pane library" id="library"></section>
-    <section class="pane center">
-      <div class="searchwrap" id="searchbar"></div>
-      <section class="pane playlist" id="playlist"></section>
+  <header class="titlebar" id="titlebar"></header>
+  <main class="workspace">
+    <aside class="sidebar card" id="sidebar"></aside>
+    <section class="center">
+      <section class="playlist-card card" id="playlist"></section>
+      <section class="lyrics" id="lyrics"></section>
     </section>
-    <aside class="pane rail">
-      <div class="selwrap" id="selection"></div>
-      <section class="pane lyrics" id="lyrics"></section>
-      <section class="pane artwork" id="artwork"></section>
-    </aside>
+    <aside class="rail" id="rail"></aside>
   </main>
-  <footer class="playerbar" id="playerbar"></footer>
+  <footer class="transport" id="transport"></footer>
 </div>
 <script src="js/data.js"></script>
 <script src="js/widgets.js"></script>

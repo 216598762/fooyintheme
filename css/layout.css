@@ -1,75 +1,118 @@
 /* ------------------------------------------------------------------
-   LAYOUT — follows the mockup board "Full layout — modernised"
+   LAYOUT — the window as the theme ships it
 
-   status bar 44
-   ┌──────────┬───────────────────────────┬──────────┐
-   │ library  │ search row                │          │
-   │  296     │ playlist                  │ rail 320 │
-   │          │                           │          │
-   └──────────┴───────────────────────────┴──────────┘
-   player bar 84
+   title bar 44
+   ┌────────────────────────────────────────────────────────────────┐
+   │ fooyin            File Edit View Layout Playback …      ⌕ ⚙  │
+   ├────────────────┬───────────────────────────────┬───────────────┤
+   │ LIBRARY        │ search / playlist card        │               │
+   │ card 257       │                               │ now playing   │
+   │                │                               │ rail 294      │
+   │                ├───────────────────────────────┤               │
+   │                │ lyrics                        │               │
+   ├────────────────┴───────────────────────────────┴───────────────┤
+   │ stop prev play next  seek …     love playlist shuffle  volume │
+   └────────────────────────────────────────────────────────────────┘
+
+   The 6px gutter and 7px splitter gaps are the ones the real window
+   draws; the sidebar and playlist are 12px rounded cards, while the
+   now-playing rail sits directly on the window.
    ------------------------------------------------------------------ */
 
 .app {
   height: 100vh;
   height: 100dvh;
   display: grid;
-  grid-template-rows: 44px minmax(0, 1fr) 84px;
+  grid-template-rows: 44px minmax(0, 1fr) 41px;
   overflow: hidden;
+  background: var(--bg);
 }
 
-.body {
+.titlebar {
+  position: relative;
   display: grid;
-  grid-template-columns: 296px minmax(0, 1fr) 320px;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  background: var(--titlebar);
+  border-bottom: 1px solid var(--border);
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: 257px minmax(0, 1fr) 294px;
+  gap: 7px;
   min-height: 0;
+  padding: 0 6px;
   overflow: hidden;
 }
 
-.pane {
+.card {
+  min-width: 0;
+  min-height: 0;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  overflow: hidden;
+}
+
+.center {
+  display: grid;
+  grid-template-rows: 479px minmax(0, 1fr);
+  gap: 7px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.playlist-card {
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  overflow: hidden;
+}
+
+.lyrics {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 16px 20px;
+  overflow: hidden;
+}
+
+.rail {
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  padding: 12px;
+  overflow: auto;
+  scrollbar-width: none;
+}
+.rail::-webkit-scrollbar { display: none; }
+
+.transport {
+  display: grid;
+  grid-template-columns: auto minmax(220px, 1fr) auto;
+  align-items: center;
+  gap: 20px;
+  padding: 0 18px;
+  background: var(--bg);
   overflow: hidden;
 }
 
-.library {
-  background: var(--surface);
-  border-right: 1px solid var(--border);
-  padding: 12px;
-  gap: 10px;
-}
-
-.center {
-  background: var(--bg);
-  border-right: 1px solid var(--border);
-}
-
-.playlist {
-  flex: 1 1 0;
-  min-height: 0;
-}
-
-.rail {
-  background: var(--surface);
-}
-
-.lyrics,
-.artwork {
-  border-top: 1px solid var(--border);
-}
-
-.playerbar {
-  display: grid;
-  grid-template-columns: minmax(220px, 300px) minmax(320px, 1fr) minmax(180px, 220px);
-  align-items: center;
-  gap: 24px;
-  padding: 0 20px;
-  background: var(--surface);
-  border-top: 1px solid var(--border);
-}
-
 @media (max-width: 1120px) {
-  .body { grid-template-columns: 240px minmax(0, 1fr) 280px; }
-  .playerbar { gap: 14px; padding: 0 14px; }
+  .workspace { grid-template-columns: 232px minmax(0, 1fr) 272px; }
+  .center { grid-template-rows: minmax(0, 1.5fr) minmax(0, 1fr); }
+  .transport { gap: 14px; padding: 0 12px; }
+  .tp-right { width: auto; padding-left: 0; justify-content: flex-end; gap: 10px; }
+  .vol-track { width: 140px; }
 }

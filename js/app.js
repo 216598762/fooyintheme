@@ -6,149 +6,200 @@
   const $ = (sel, root) => (root || document).querySelector(sel);
 
   const state = {
-    playing: false,
-    index: 0,
-    selected: 0,
+    playing: true,
+    index: 1,
+    selected: 1,
     position: 96,
     volume: 72,
     shuffle: false,
-    repeat: 0,
     liked: false,
     query: "",
-    libQuery: "",
-    libNode: "all"
+    libAlbum: "Currents",
+    expanded: {},
+    summaryExpanded: true
   };
 
   const current = () => TRACKS[state.index];
 
-  let playlistSig = "";
-  let treeSig = "";
-  let lyricIdx = -1;
-
-  /* ------------------------------------------------------------- render */
+  /* --------------------------------------------------------------- render */
 
   function mount() {
-    $("#statusbar").innerHTML = W.statusBar(state);
-    $("#library").innerHTML = W.libraryTree(state);
-    $("#searchbar").innerHTML = W.searchBar(state);
+    $("#titlebar").innerHTML = W.titleBar(state);
+    $("#sidebar").innerHTML = W.sidebar(state);
     $("#playlist").innerHTML = W.playlist(state);
-    $("#selection").innerHTML = W.selectionInfo(state);
     $("#lyrics").innerHTML = W.lyrics(state);
-    $("#artwork").innerHTML = W.artwork(state);
-    $("#playerbar").innerHTML = W.playerBar(state);
-
-    bindSliders();
-    syncAll();
+    renderRail();
+    renderTransport();
   }
 
-  function syncAll() {
-    renderPlaylist();
-    renderTree();
-    renderSelection();
-    renderArtwork();
-    renderNowPlaying();
-    renderTransport();
-    renderLyrics(true);
+  function renderSidebar() {
+    $("#sidebar").innerHTML = W.sidebar(state);
+  }
+
+  function renderPlaylist() {
+    const body = $("#pl-rows");
+    if (body) {
+      body.innerHTML = W.trackRows(state);
+    }
+  }
+
+  function renderLyrics() {
+    const track = current();
+    const active = activeLyric(state.position, track.duration);
+    const rendered = $("#lyr-list");
+
+    if (rendered && rendered.dataset.active === String(active)) return;
+    $("#lyrics").innerHTML = W.lyrics(state);
+  }
+
+  function renderRail() {
+    $("#rail").innerHTML = W.rail(state);
+    elideRailValues();
+  }
+
+  /* The real rail's labels elide in the middle (ClassicElidedLabel), keeping
+     both the start of a path and its file name or extension visible. */
+  const measurer = document.createElement("canvas").getContext("2d");
+
+  function elideRailValues() {
+    document.querySelectorAll("#rail .np-val").forEach((el) => {
+      const text = el.dataset.fullText ?? el.textContent;
+      el.dataset.fullText = text;
+
+      const style = getComputedStyle(el);
+      const available = el.clientWidth - 1;
+      if (available <= 0) return;
+
+      measurer.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      if (measurer.measureText(text).width <= available) {
+        el.textContent = text;
+        el.removeAttribute("title");
+        return;
+      }
+
+      let keep = 0;
+      for (let i = 1; i < text.length; i += 1) {
+        const left = Math.ceil(i / 2);
+        const right = Math.floor(i / 2);
+        const candidate = `${text.slice(0, left)}…${right ? text.slice(-right) : ""}`;
+        if (measurer.measureText(candidate).width > available) break;
+        keep = i;
+      }
+
+      const left = Math.ceil(keep / 2);
+      const right = Math.floor(keep / 2);
+      el.textContent = `${text.slice(0, left)}…${right ? text.slice(-right) : ""}`;
+      el.title = text;
+    });
+  }
+
+  function renderTransport() {
+    $("#transport").innerHTML = W.transport(state);
+    bindSliders();
     renderPlayback();
     renderVolume();
   }
 
-  function renderPlaylist() {
-    const sig = JSON.stringify([state.index, state.selected, state.query]);
-    if (sig === playlistSig) return;
-    playlistSig = sig;
-    $("#plrows").innerHTML = W.trackRows(state);
-    $("#srch-meta").textContent = W.searchMeta(state);
-  }
+  function syncTransportState() {
+    const transport = $("#transport");
+    if (!transport) return;
 
-  function renderTree() {
-    const sig = JSON.stringify([state.libQuery, state.libNode]);
-    if (sig === treeSig) return;
-    treeSig = sig;
-    $("#tree").innerHTML = W.treeRows(state);
-  }
+    const play = transport.querySelector('[data-act="playpause"]');
+    if (play) {
+      play.title = state.playing ? "Pause" : "Play";
+      play.setAttribute("aria-label", state.playing ? "Pause" : "Play");
+      play.innerHTML = icon(state.playing ? "pause" : "play", 18);
+    }
 
-  function renderSelection() {
-    $("#selection").innerHTML = W.selectionInfo(state);
-  }
+    const like = transport.querySelector('[data-act="like"]');
+    if (like) {
+      like.classList.toggle("is-on", state.liked);
+      like.setAttribute("aria-pressed", String(state.liked));
+    }
 
-  function renderArtwork() {
-    $("#artwork").innerHTML = W.artwork(state);
-  }
-
-  function renderNowPlaying() {
-    const t = current();
-    $("#pb-art").style.background = grad(t.cover);
-    $("#pb-title").textContent = t.title;
-    $("#pb-artist").textContent = t.artist;
-  }
-
-  function renderTransport() {
-    $("#btn-play").innerHTML = state.playing ? icon("pause", 18) : icon("play", 18);
-    $('[data-act="shuffle"]').classList.toggle("is-on", state.shuffle);
-    const repeat = $('[data-act="repeat"]');
-    repeat.classList.toggle("is-on", state.repeat > 0);
-    repeat.innerHTML = icon(state.repeat === 2 ? "repeat-one" : "repeat", 16);
-    $('[data-act="like"]').classList.toggle("is-on", state.liked);
+    const shuffle = transport.querySelector('[data-act="shuffle"]');
+    if (shuffle) {
+      shuffle.classList.toggle("is-on", state.shuffle);
+      shuffle.setAttribute("aria-pressed", String(state.shuffle));
+    }
   }
 
   function renderPlayback() {
     const duration = current().duration;
     const p = Math.max(0, Math.min(1, state.position / duration));
+    const currentTime = $("#seek-cur");
+    if (!currentTime) return;
 
-    $("#seek-cur").textContent = fmt(state.position);
+    currentTime.textContent = fmt(state.position);
     $("#seek-total").textContent = fmt(duration);
-    $("#seek-fill").style.width = (p * 100) + "%";
-    $("#seek-knob").style.left = (p * 100) + "%";
+    $("#seek-fill").style.width = `${p * 100}%`;
+    $("#seek-knob").style.left = `${p * 100}%`;
 
-    renderLyrics(false);
-  }
-
-  function renderLyrics(force) {
-    if (force) {
-      $("#lyrics").innerHTML = W.lyrics(state);
-      lyricIdx = -1;
+    const seek = $("#seek-track");
+    if (seek) {
+      seek.setAttribute("aria-valuenow", String(Math.round(state.position)));
+      seek.setAttribute("aria-valuetext", `${fmt(state.position)} of ${fmt(duration)}`);
     }
-    const list = $("#lyr-list");
-    if (!list) return;
 
-    const p = Math.max(0, Math.min(1, state.position / current().duration));
-    const idx = Math.min(LYRICS.length - 1, Math.floor(p * LYRICS.length));
-
-    if (idx === lyricIdx) return;
-    lyricIdx = idx;
-
-    list.style.transform = `translateY(${-(idx * 34 + 17)}px)`;
-    Array.prototype.forEach.call(list.children, (line, i) => {
-      line.classList.toggle("is-active", i === idx);
-      line.classList.toggle("is-past", i < idx);
-    });
+    renderLyrics();
   }
 
   function renderVolume() {
-    $("#vol-fill").style.width = Math.max(0, Math.min(100, state.volume)) + "%";
+    const fill = $("#vol-fill");
+    if (!fill) return;
+    const volume = Math.max(0, Math.min(100, state.volume));
+    fill.style.width = `${volume}%`;
+    $("#vol-knob").style.left = `${volume}%`;
+
+    const slider = $("#vol-track");
+    if (slider) {
+      slider.setAttribute("aria-valuenow", String(volume));
+      slider.setAttribute("aria-valuetext", `${volume}%`);
+    }
   }
 
-  /* ----------------------------------------------------------- transport */
+  function syncTrack() {
+    state.selected = state.index;
+    renderPlaylist();
+    renderRail();
+    renderLyrics();
+    renderTransport();
+  }
+
+  function syncPlayState() {
+    renderPlaylist();
+    renderLyrics();
+    syncTransportState();
+    renderPlayback();
+  }
+
+  /* ------------------------------------------------------------- transport */
 
   function play(index) {
     state.index = index;
     state.selected = index;
     state.position = 0;
     state.playing = true;
-    syncAll();
+    syncTrack();
   }
 
   function toggle() {
     state.playing = !state.playing;
-    renderTransport();
+    syncPlayState();
+  }
+
+  function stop() {
+    state.playing = false;
+    state.position = 0;
+    syncPlayState();
   }
 
   function next() {
     state.index = (state.index + 1) % TRACKS.length;
     state.selected = state.index;
     state.position = 0;
-    syncAll();
+    state.playing = true;
+    syncTrack();
   }
 
   function prev() {
@@ -160,31 +211,61 @@
     state.index = (state.index - 1 + TRACKS.length) % TRACKS.length;
     state.selected = state.index;
     state.position = 0;
-    syncAll();
+    state.playing = true;
+    syncTrack();
   }
 
-  function nudgeVolume(delta) {
-    state.volume = Math.max(0, Math.min(100, state.volume + delta));
-    renderVolume();
-  }
-
-  /* ---------------------------------------------------------- interactions */
+  /* --------------------------------------------------------- interactions */
 
   document.addEventListener("click", (event) => {
     const el = event.target.closest("[data-act]");
     if (!el) return;
 
     switch (el.dataset.act) {
-      case "track": state.selected = Number(el.dataset.i); syncAll(); break;
-      case "playpause": toggle(); break;
-      case "prev": prev(); break;
-      case "next": next(); break;
-      case "shuffle": state.shuffle = !state.shuffle; renderTransport(); break;
-      case "repeat": state.repeat = (state.repeat + 1) % 3; renderTransport(); break;
-      case "like": state.liked = !state.liked; renderTransport(); break;
-      case "vol-down": nudgeVolume(-5); break;
-      case "vol-up": nudgeVolume(5); break;
-      case "node": state.libNode = el.dataset.node; renderTree(); break;
+      case "track": {
+        state.selected = Number(el.dataset.i);
+        for (const row of document.querySelectorAll("#pl-rows .pl-row")) {
+          row.classList.toggle("is-selected", Number(row.dataset.i) === state.selected);
+        }
+        break;
+      }
+      case "playpause":
+        toggle();
+        break;
+      case "stop":
+        stop();
+        break;
+      case "prev":
+        prev();
+        break;
+      case "next":
+        next();
+        break;
+      case "shuffle":
+        state.shuffle = !state.shuffle;
+        syncTransportState();
+        break;
+      case "like":
+        state.liked = !state.liked;
+        syncTransportState();
+        break;
+      case "tree-summary":
+        state.summaryExpanded = state.summaryExpanded === false;
+        renderSidebar();
+        break;
+      case "tree-artist": {
+        const artist = LIBRARY.find((node) => node.kind === "artist" && node.label === el.dataset.artist);
+        if (artist) {
+          const expanded = state.expanded[artist.label] ?? artist.expanded;
+          state.expanded[artist.label] = !expanded;
+          renderSidebar();
+        }
+        break;
+      }
+      case "tree-album":
+        state.libAlbum = el.dataset.album;
+        renderSidebar();
+        break;
     }
   });
 
@@ -194,13 +275,8 @@
   });
 
   document.addEventListener("input", (event) => {
-    if (event.target.id === "lib-search") {
-      state.libQuery = event.target.value;
-      renderTree();
-    }
-    if (event.target.id === "srch-input") {
+    if (event.target.id === "pl-search") {
       state.query = event.target.value;
-      playlistSig = "";
       renderPlaylist();
     }
   });
@@ -208,57 +284,95 @@
   document.addEventListener("keydown", (event) => {
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) return;
 
-    if (event.code === "Space") {
+    if (event.key === "Enter") {
+      const row = event.target.closest('[data-act="track"]');
+      if (row) {
+        event.preventDefault();
+        const index = Number(row.dataset.i);
+        play(index);
+        $(`#pl-rows .pl-row[data-i="${index}"]`)?.focus();
+      }
+      return;
+    }
+
+    /* Let Space activate a focused button; elsewhere it toggles playback. */
+    if (event.code === "Space" && !event.target.closest("button")) {
       event.preventDefault();
       toggle();
-    } else if (event.key === "ArrowRight") {
-      event.preventDefault();
-      state.position = Math.min(current().duration, state.position + 5);
-      renderPlayback();
-    } else if (event.key === "ArrowLeft") {
-      event.preventDefault();
-      state.position = Math.max(0, state.position - 5);
-      renderPlayback();
     }
   });
 
-  function bindSliders() {
-    const seek = $("#seek-track");
-    const seekTo = (event) => {
-      const rect = seek.getBoundingClientRect();
-      const p = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
-      state.position = p * current().duration;
-      renderPlayback();
-    };
-    let draggingSeek = false;
-    seek.addEventListener("pointerdown", (event) => {
-      draggingSeek = true;
-      seek.setPointerCapture(event.pointerId);
-      seekTo(event);
-    });
-    seek.addEventListener("pointermove", (event) => { if (draggingSeek) seekTo(event); });
-    seek.addEventListener("pointerup", () => { draggingSeek = false; });
-    seek.addEventListener("pointercancel", () => { draggingSeek = false; });
+  function bindTrack(track, onChange, onKey) {
+    if (!track) return;
 
-    const vol = $("#vol-track");
-    const setVolume = (event) => {
-      const rect = vol.getBoundingClientRect();
+    const setValue = (event) => {
+      const rect = track.getBoundingClientRect();
       const p = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
-      state.volume = Math.round(p * 100);
-      renderVolume();
+      onChange(p);
     };
-    let draggingVol = false;
-    vol.addEventListener("pointerdown", (event) => {
-      draggingVol = true;
-      vol.setPointerCapture(event.pointerId);
-      setVolume(event);
+
+    let dragging = false;
+    track.addEventListener("pointerdown", (event) => {
+      dragging = true;
+      track.setPointerCapture(event.pointerId);
+      setValue(event);
     });
-    vol.addEventListener("pointermove", (event) => { if (draggingVol) setVolume(event); });
-    vol.addEventListener("pointerup", () => { draggingVol = false; });
-    vol.addEventListener("pointercancel", () => { draggingVol = false; });
+    track.addEventListener("pointermove", (event) => { if (dragging) setValue(event); });
+    track.addEventListener("pointerup", () => { dragging = false; });
+    track.addEventListener("pointercancel", () => { dragging = false; });
+
+    if (onKey) {
+      track.addEventListener("keydown", (event) => {
+        if (!/^(Arrow(Left|Right|Up|Down)|Home|End)$/.test(event.key)) return;
+        event.preventDefault();
+        onKey(event);
+      });
+    }
   }
 
-  /* --------------------------------------------------------------- clock */
+  /* Each slider owns its arrow keys, so the focused control is the one moved. */
+  function bindSliders() {
+    bindTrack(
+      $("#seek-track"),
+      (p) => {
+        state.position = p * current().duration;
+        renderPlayback();
+      },
+      (event) => {
+        const duration = current().duration;
+        const step = event.shiftKey ? 30 : 5;
+        if (event.key === "ArrowRight" || event.key === "ArrowUp") state.position = Math.min(duration, state.position + step);
+        else if (event.key === "ArrowLeft" || event.key === "ArrowDown") state.position = Math.max(0, state.position - step);
+        else if (event.key === "Home") state.position = 0;
+        else if (event.key === "End") state.position = duration;
+        renderPlayback();
+      }
+    );
+
+    bindTrack(
+      $("#vol-track"),
+      (p) => {
+        state.volume = Math.round(p * 100);
+        renderVolume();
+      },
+      (event) => {
+        const step = event.shiftKey ? 20 : 5;
+        if (event.key === "ArrowRight" || event.key === "ArrowUp") state.volume = Math.min(100, state.volume + step);
+        else if (event.key === "ArrowLeft" || event.key === "ArrowDown") state.volume = Math.max(0, state.volume - step);
+        else if (event.key === "Home") state.volume = 0;
+        else if (event.key === "End") state.volume = 100;
+        renderVolume();
+      }
+    );
+  }
+
+  if ("ResizeObserver" in window) {
+    new ResizeObserver(elideRailValues).observe($("#rail"));
+  } else {
+    window.addEventListener("resize", elideRailValues);
+  }
+
+  /* ----------------------------------------------------------------- clock */
 
   setInterval(() => {
     if (!state.playing) return;
