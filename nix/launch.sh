@@ -115,6 +115,14 @@ install_layout
 # fooyin stores that instead, so the variable never overrides a choice.
 export FOOYIN_ACTIVE_LAYOUT="${FOOYIN_ACTIVE_LAYOUT:-Classic Dark}"
 
+# The palette default is read from this file while the profile has no theme of
+# its own, so a colour edit needs no rebuild of the player.
+theme_file="@themeFile@"
+if [ ! -r "$theme_file" ]; then
+  warn "theme missing: $theme_file"
+fi
+export FOOYIN_THEME_FILE="${FOOYIN_THEME_FILE:-$theme_file}"
+
 # The stylesheet cannot be passed as "-stylesheet <file>": fooyin parses argv
 # with getopt_long before QApplication exists, which turns that into the short
 # option bundle -s -t ... and aborts with "Only one player option can be used
@@ -128,6 +136,7 @@ export FOOYIN_STYLESHEET="${FOOYIN_STYLESHEET:-$stylesheet}"
 export QT_STYLE_OVERRIDE="${QT_STYLE_OVERRIDE:-fusion}"
 
 debug "active layout: $FOOYIN_ACTIVE_LAYOUT"
+debug "theme: $FOOYIN_THEME_FILE"
 debug "stylesheet: $FOOYIN_STYLESHEET"
 debug "exec: @fooyinBin@"
 

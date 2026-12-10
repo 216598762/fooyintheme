@@ -19,11 +19,11 @@ cannot.
 
 | Piece | File | What it does |
 | --- | --- | --- |
-| Palette | `theme/classic-dark.fyt` | Twenty active `QPalette` roles built from 10 Base16 slots and six derived greys, plus five disabled overrides and a `default` font entry. Valid `fooyin-theme` v1 file, importable by hand too. |
+| Palette | `theme/classic-dark.fyt` | Twenty active `QPalette` roles built from 10 Base16 slots and six derived greys, plus five disabled overrides and a `default` font entry. Valid `fooyin-theme` v1 file, importable by hand too. Loaded at startup from `FOOYIN_THEME_FILE`. |
 | Stylesheet | `theme/classic-dark.qss` | The chrome — rounded inputs and buttons, hairline splitters, rounded item rows, thin scrollbars, tabs, sliders, menus and the title bar. Applied at startup from `FOOYIN_STYLESHEET`. |
 | Layout | `layout/classic-dark.fyl` | A layout built for the custom widgets: library sidebar, playlist card over the lyrics, now-playing card and the transport strip. No status bar and no album-art panel. |
 | Patch | `nix/patches/default-theme.patch` | Makes the theme the **default** `Theme/CustomTheme`, so a fresh profile starts on it. |
-| Widgets | `widgets/classicdarkwidgets.{h,cpp}` | Three real `FyWidget` subclasses the theme adds to fooyin — `ClassicLibrarySidebar`, `ClassicPlaylist` and `ClassicNowPlayingCard` — plus the title bar it builds around fooyin's own menu bar. Compiled in by `nix/patches/classic-dark-widgets.patch`. |
+| Widgets | `widgets/classicdarkwidgets.{h,cpp}` | Three real `FyWidget` subclasses the theme adds to fooyin — `ClassicLibrarySidebar`, `ClassicPlaylist` and `ClassicNowPlayingCard` — plus the title bar it builds around fooyin's own menu bar. Copied into the build by `nix/fooyin.nix`; registered by `nix/patches/classic-dark-widgets.patch`. |
 | Flake | `flake.nix`, `nix/*.nix` | Builds fooyin with both patches, ships the theme files and the layout, seeds the layout, and resets fooyin's settings once per build. |
 
 ## Palette
@@ -106,12 +106,15 @@ run `nix flake update` to move it.
 
 ## How it applies itself
 
-1. **Palette** — `nix/patches/default-theme.patch` adds a `classicDarkTheme()`
-   helper to `src/gui/internalguisettings.cpp` that parses the embedded `.fyt`
-   and uses it as the default value of `Theme/CustomTheme`, the setting
+1. **Palette** — the launcher exports `FOOYIN_THEME_FILE=…/classic-dark.fyt`.
+   `nix/patches/default-theme.patch` adds a `classicDarkTheme()` helper to
+   `src/gui/internalguisettings.cpp` that reads that file and uses it as the
+   default value of `Theme/CustomTheme`, the setting
    `GuiApplication::applyTheme()` reads. Fresh profiles get the palette with no
-   import step. Choosing another theme in Preferences stores a value that wins,
-   so this is a default, not a lock.
+   import step, and a colour edit in the `.fyt` needs no rebuild of the player.
+   If the variable is unset, there is no default theme, so the stock palette is
+   used. Choosing another theme in Preferences stores a value that wins, so this
+   is a default, not a lock.
 2. **Chrome** — the launcher exports `FOOYIN_STYLESHEET=…/classic-dark.qss`
    and `QT_STYLE_OVERRIDE=fusion`, then execs `fooyin`. A few added lines in
    `src/app/main.cpp` read that variable and call
@@ -121,11 +124,12 @@ run `nix flake update` to move it.
    option bundle `-s -t …` and the launch aborts with *Only one player option
    can be used at a time.* Fusion is the widget style that honours custom
    palettes.
-3. **Widgets and title bar** — `nix/patches/classic-dark-widgets.patch`
-   compiles the three custom widgets into the player and registers them, which
-   is what lets the layout name them, and rebuilds the window's menu strip as
-   the mockup's title bar. See [Custom widgets](#custom-widgets) and
-   [Title bar](#title-bar).
+3. **Widgets and title bar** — `nix/fooyin.nix` copies
+   `widgets/classicdarkwidgets.{h,cpp}` into `src/gui/classicdark/` while the
+   player builds. `nix/patches/classic-dark-widgets.patch` adds the source to
+   CMake and registers the three widgets, which is what lets the layout name
+   them, and rebuilds the window's menu strip as the mockup's title bar. See
+   [Custom widgets](#custom-widgets) and [Title bar](#title-bar).
 4. **Layout** — `nix/launch.sh` copies `classic-dark.fyl` into
    `~/.config/fooyin/layouts/` (fooyin scans that directory) and names it in
    `FOOYIN_ACTIVE_LAYOUT`. The launcher itself writes nothing into
@@ -233,9 +237,10 @@ The mockup's panels are added as real widgets rather than faked with styling:
 | Now Playing Card | `ClassicNowPlayingCard` | A square rounded cover that fills the panel width, then title, artist · album and the playing track's metadata / location / general values under small muted headings. It is not a painted card: the cover and listing sit directly on the window and scroll when the rail is short. |
 
 They are in `widgets/classicdarkwidgets.{h,cpp}` as ordinary `FyWidget`
-subclasses. `nix/patches/classic-dark-widgets.patch` copies them into
-`src/gui/classicdark/`, adds the source to `src/gui/CMakeLists.txt`, and
-registers them next to the built-in widgets in `Widgets::registerWidgets()`:
+subclasses. `nix/fooyin.nix` copies them into `src/gui/classicdark/` in its
+`postPatch`, `nix/patches/classic-dark-widgets.patch` adds the source to
+`src/gui/CMakeLists.txt`, and registers them next to the built-in widgets in
+`Widgets::registerWidgets()`:
 
 ```cpp
 provider->registerWidget(u"ClassicPlaylist"_s, …, tr("Playlist Card"));
@@ -370,15 +375,15 @@ own; the now-playing card has none either.
 
 ## Notes
 
-- The patch targets **fooyin 0.15.1**, the version nixpkgs ships today
-  (`pkgs/by-name/fo/fooyin/package.nix`). If nixpkgs bumps fooyin, the patch may
-  need a refresh — it adds one helper and one default-value change in
-  `src/gui/internalguisettings.cpp`, plus an environment-variable stylesheet
-  block in `src/app/main.cpp`. `classic-dark-widgets.patch` is the smaller risk
-  of the two: it adds `src/gui/classicdark/` wholesale, touches one include line
-  and one CMake source line, registers three widgets, hooks the title bar into
-  `ToolbarManager` and `MainWindow`, and adds the `FOOYIN_ACTIVE_LAYOUT`
-  fallback in `layoutprovider.cpp`.
+- The patches target **fooyin 0.15.1**, the version nixpkgs ships today
+  (`pkgs/by-name/fo/fooyin/package.nix`). If nixpkgs bumps fooyin, they may need
+  a refresh — `default-theme.patch` adds one helper and one default-value change
+  in `src/gui/internalguisettings.cpp`, plus an environment-variable stylesheet
+  block in `src/app/main.cpp`. `classic-dark-widgets.patch` is the smaller risk:
+  it touches one CMake source line, registers three widgets, hooks the title bar
+  into `ToolbarManager` and `MainWindow`, and adds the `FOOYIN_ACTIVE_LAYOUT`
+  fallback in `layoutprovider.cpp`. The widget sources are not in the patch;
+  `nix/fooyin.nix` copies them in, so edit `widgets/` directly.
 - If launching fails with *Only one player option can be used at a time.*, the
   build predates the `FOOYIN_STYLESHEET` change (or `-stylesheet` was passed by
   hand) — rebuild the flake.
@@ -399,9 +404,10 @@ FOOYIN_CLASSIC_DARK_DEBUG=1 nix run github:216598762/fooyintheme
 
 It prints the config and state directories, whether the layout file is present
 (`~/.config/fooyin/layouts/classic-dark.fyl`), whether the state was kept or
-reset for this build, the layout name handed to the player, and the stylesheet
-path. Recoverable problems are printed as a `fooyin-classic-dark:` warning on
-stderr and the launch continues; an unset `HOME` aborts before fooyin starts.
+reset for this build, the layout name handed to the player, and the theme and
+stylesheet paths. Recoverable problems are printed as a `fooyin-classic-dark:`
+warning on stderr and the launch continues; an unset `HOME` aborts before fooyin
+starts.
 
 **The window opens in fooyin's stock layout.** fooyin silently ignores an
 `Interface/ActiveLayout` value that does not match a `.fyl` it managed to load,
@@ -449,8 +455,12 @@ unwrapped binary, since only the wrapper sets the environment:
 
 ```sh
 type -a fooyin
-tr '\0' '\n' < /proc/$(pgrep -n fooyin)/environ | grep FOOYIN_STYLESHEET
+tr '\0' '\n' < /proc/$(pgrep -n fooyin)/environ | grep -E 'FOOYIN_(STYLESHEET|THEME_FILE)'
 ```
+
+If the chrome is themed but the palette is stock, `FOOYIN_THEME_FILE` is unset
+or the file cannot be read. The launcher warns about a missing theme; add
+`QT_LOGGING_RULES='fy.*=true'` to see fooyin's own message.
 
 The wrapped `fooyin` is a shell script in the Nix store; a direct
 `…/bin/fooyin` is the raw binary. Add `QT_LOGGING_RULES='fy.*=true'` to a launch
