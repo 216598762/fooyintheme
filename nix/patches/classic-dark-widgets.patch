@@ -76,29 +76,20 @@ index 44afc10..f9e21d4 100644
  #include "widgets/menuheader.h"
  
  #include <gui/fywidget.h>
-@@ -117,15 +118,18 @@ ToolbarManager::ToolbarManager(QMainWindow* window, QMenuBar* menuBar, ActionMan
-     }
- 
+@@ -119,3 +119,5 @@ ToolbarManager::ToolbarManager(QMainWindow* window, QMenuBar* menuBar, ActionMan
      m_settings->subscribe<Settings::Gui::LayoutEditing>(this, [this](bool editing) { setEditing(editing); });
 -    m_settings->subscribe<Settings::Gui::MenuBarMovable>(this, [this](bool movable) { setMenuInToolbar(movable); });
 +    // Classic Dark: the menu bar lives in the title bar, so the stock
 +    // "menu bar in a toolbar" toggle cannot move it back into the window.
 +    m_settings->subscribe<Settings::Gui::MenuBarMovable>(this, [this](bool) { setMenuInToolbar(true); });
      m_settings->subscribe<Settings::Gui::ToolbarsLocked>(this, [this](bool locked) { setToolbarsLocked(locked); });
-    m_settings->subscribe<Settings::Gui::ResolvedAppStyle>(this, [this]() {
-        for(const auto& entry : m_toolbars) {
-            if(entry.toolbar) {
-                updateToolbarPalette(entry.toolbar);
-            }
-        }
-    });
+@@ -129,4 +132,5 @@ ToolbarManager::ToolbarManager(QMainWindow* window, QMenuBar* menuBar, ActionMan
+     });
 
 -    setMenuInToolbar(m_settings->value<Settings::Gui::MenuBarMovable>());
 +    setMenuInToolbar(true);
 +    applyClassicTitleBar(m_menuToolbar, m_menuAction, actionManager);
      setToolbarsLocked(m_settings->value<Settings::Gui::ToolbarsLocked>());
-     setEditing(m_settings->value<Settings::Gui::LayoutEditing>());
- }
 diff --git a/src/gui/widgets.cpp b/src/gui/widgets.cpp
 index 3660188..9548498 100644
 --- a/src/gui/widgets.cpp
