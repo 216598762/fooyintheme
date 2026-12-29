@@ -76,7 +76,7 @@ index 44afc10..f9e21d4 100644
  #include "widgets/menuheader.h"
  
  #include <gui/fywidget.h>
-@@ -117,9 +118,12 @@ ToolbarManager::ToolbarManager(QMainWindow* window, QMenuBar* menuBar, ActionMan
+@@ -117,16 +118,19 @@ ToolbarManager::ToolbarManager(QMainWindow* window, QMenuBar* menuBar, ActionMan
      }
  
      m_settings->subscribe<Settings::Gui::LayoutEditing>(this, [this](bool editing) { setEditing(editing); });
