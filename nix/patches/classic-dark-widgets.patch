@@ -86,12 +86,12 @@ index 44afc10..f9e21d4 100644
 +    m_settings->subscribe<Settings::Gui::MenuBarMovable>(this, [this](bool) { setMenuInToolbar(true); });
      m_settings->subscribe<Settings::Gui::ToolbarsLocked>(this, [this](bool locked) { setToolbarsLocked(locked); });
      m_settings->subscribe<Settings::Gui::ResolvedAppStyle>(this, [this]() {
-         for(const auto& entry : m_toolbars) {
-             if(entry.toolbar) {
-                 updateToolbarPalette(entry.toolbar);
-             }
-         }
-     });
+        for(const auto& entry : m_toolbars) {
+            if(entry.toolbar) {
+                updateToolbarPalette(entry.toolbar);
+            }
+        }
+    });
 
 -    setMenuInToolbar(m_settings->value<Settings::Gui::MenuBarMovable>());
 +    setMenuInToolbar(true);
