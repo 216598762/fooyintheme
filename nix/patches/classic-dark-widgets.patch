@@ -85,7 +85,7 @@ index 44afc10..f9e21d4 100644
 +    // "menu bar in a toolbar" toggle cannot move it back into the window.
 +    m_settings->subscribe<Settings::Gui::MenuBarMovable>(this, [this](bool) { setMenuInToolbar(true); });
      m_settings->subscribe<Settings::Gui::ToolbarsLocked>(this, [this](bool locked) { setToolbarsLocked(locked); });
-     m_settings->subscribe<Settings::Gui::ResolvedAppStyle>(this, [this]() {
+    m_settings->subscribe<Settings::Gui::ResolvedAppStyle>(this, [this]() {
         for(const auto& entry : m_toolbars) {
             if(entry.toolbar) {
                 updateToolbarPalette(entry.toolbar);
